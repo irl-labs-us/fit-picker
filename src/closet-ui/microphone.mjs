@@ -1,4 +1,4 @@
-export function setupMicrophone({ button, status, description, onListening }) {
+export function setupMicrophone({ button, status, description, getTarget = () => description, replaceName = false, onListening }) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const label = button.querySelector('span');
   if (!Recognition) {
@@ -6,14 +6,16 @@ export function setupMicrophone({ button, status, description, onListening }) {
     return () => {};
   }
   let active;
+  let field;
+  let idleLabel;
   button.disabled = false;
   function finish(session, message) {
     if (active !== session) return;
     active = undefined;
-    label.textContent = 'Describe photo';
+    label.textContent = idleLabel;
     button.disabled = false;
     button.setAttribute('aria-pressed', 'false');
-    description.readOnly = false;
+    field.readOnly = false;
     status.textContent = message;
     onListening(false);
   }
@@ -31,19 +33,22 @@ export function setupMicrophone({ button, status, description, onListening }) {
       return;
     }
     const session = new Recognition();
-    const previous = description.value.trim();
+    field = getTarget();
+    if (!field) return;
+    idleLabel = label.textContent;
+    const previous = replaceName ? '' : field.value.trim();
     let heard = '';
     session.lang = document.documentElement.lang || 'en';
     session.continuous = true;
     session.interimResults = true;
     active = session;
-    description.readOnly = true;
+    field.readOnly = true;
     onListening(true);
     label.textContent = 'Stop dictation';
     button.setAttribute('aria-pressed', 'true');
     status.textContent = 'Starting microphone…';
     session.onstart = () => {
-      if (active === session) status.textContent = 'Listening… Say “next” between pieces.';
+      if (active === session) status.textContent = replaceName ? 'Listening… Describe this piece.' : 'Listening… Say “next” between pieces.';
     };
     session.onresult = event => {
       if (active !== session) return;
@@ -52,13 +57,13 @@ export function setupMicrophone({ button, status, description, onListening }) {
       heard = results.filter(result => result.isFinal).map(transcript).join(' ').trim();
       if (heard) {
         const combined = [previous, heard].filter(Boolean).join(', ');
-        if (combined.length > description.maxLength) {
+        if (combined.length > field.maxLength) {
           finish(session, 'Description is full. Shorten it before adding more.');
           session.abort();
           return;
         }
-        description.value = combined;
-        description.dispatchEvent(new Event('input', { bubbles: true }));
+        field.value = combined;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
       }
       status.textContent = results.map(transcript).join(' ') || 'Listening…';
     };
@@ -67,12 +72,12 @@ export function setupMicrophone({ button, status, description, onListening }) {
         'not-allowed': 'Microphone access was denied. Allow it in your browser settings to try again.',
         'service-not-allowed': 'Speech recognition is unavailable in this browser.',
         'audio-capture': 'Microphone unavailable. Check your microphone and try again.',
-        'no-speech': 'No speech detected. Tap Describe photo to try again.',
-        network: 'Speech recognition lost its connection. Tap Describe photo to try again.'
+        'no-speech': 'No speech detected. Tap the microphone to try again.',
+        network: 'Speech recognition lost its connection. Tap the microphone to try again.'
       };
-      finish(session, errors[event.error] || 'Dictation stopped. Tap Describe photo to try again.');
+      finish(session, errors[event.error] || 'Dictation stopped. Tap the microphone to try again.');
     };
-    session.onend = () => finish(session, heard ? 'Description added.' : 'No speech detected. Tap Describe photo to try again.');
+    session.onend = () => finish(session, heard ? 'Description added.' : 'No speech detected. Tap the microphone to try again.');
     try {
       session.start();
     } catch {

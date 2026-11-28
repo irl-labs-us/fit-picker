@@ -6,7 +6,45 @@ if (photoForm) setupImport(photoForm);
 const review = document.querySelector('#review');
 if (review) setupReview(review);
 
+function setupPieceVoice(form) {
+  const markers = document.querySelector('.photo-markers');
+  if (!markers) return;
+  const button = document.querySelector('#piece-mic');
+  const status = document.querySelector('#piece-voice-status');
+  const target = document.querySelector('#piece-target');
+  const save = form.querySelector('button[type="submit"]');
+  let field, marker;
+  const cancel = setupMicrophone({
+    button, status, getTarget: () => field, replaceName: true,
+    onListening(value) { save.disabled = value; }
+  });
+  const availability = status.textContent;
+  document.querySelector('#piece-voice').hidden = false;
+  function updateTarget() {
+    target.textContent = 'Piece ' + (Number(marker.dataset.piece) + 1) + ' · ' + field.value;
+  }
+  markers.addEventListener('click', event => {
+    const next = event.target.closest('[data-piece]');
+    if (!next) return;
+    event.preventDefault();
+    if (next === marker) return;
+    cancel();
+    marker?.removeAttribute('aria-current');
+    field?.removeEventListener('input', updateTarget);
+    marker = next;
+    field = form.elements.namedItem('name_' + next.dataset.piece);
+    marker.setAttribute('aria-current', 'true');
+    field.addEventListener('input', updateTarget);
+    updateTarget();
+    button.querySelector('span').textContent = 'Describe piece ' + (Number(next.dataset.piece) + 1);
+    button.hidden = false;
+    document.querySelector('#piece-voice-help').hidden = false;
+    status.textContent = availability;
+  });
+}
+
 function setupReview(form) {
+  setupPieceVoice(form);
   const status = document.getElementById('selection-status');
   const selected = () => form.querySelectorAll('input[name^="keep_"]:checked:not([name="keep_original"])');
   form.addEventListener('change', () => { status.hidden = true; });
@@ -16,6 +54,7 @@ function setupReview(form) {
       const input = form.elements.namedItem(choice.dataset.nameField);
       input.value = choice.textContent;
       input.setCustomValidity('');
+      input.dispatchEvent(new Event('input', { bubbles:true }));
       input.focus();
     }
   });

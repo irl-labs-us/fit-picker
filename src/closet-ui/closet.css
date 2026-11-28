@@ -84,3 +84,11 @@
 #photo-mic { display: inline-flex; align-items: center; gap: 6px; width: auto; margin: 0; }
 #photo-mic[aria-pressed=true] { background: var(--wine); color: white; }
 #voice-status:not(:empty) { margin-block: 5px; }
+.photo-markers a[aria-current=true] .garment-outline { fill: rgb(81 44 55 / 22%); stroke: white; stroke-width: 4; }
+.photo-markers a[aria-current=true] circle { fill: var(--wine); stroke: white; stroke-width: 3; }
+#piece-voice { padding: 10px; text-align: left; background: #fffdf8; }
+#piece-target, #piece-voice-help { display: block; overflow-wrap: anywhere; }
+#piece-mic { display: inline-flex; align-items: center; gap: 6px; margin-block: 6px; }
+#piece-mic[aria-pressed=true] { background: var(--wine); color: white; }
+#piece-voice-status { margin: 0; }
+#piece-voice [hidden] { display: none; }

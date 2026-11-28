@@ -14,6 +14,8 @@ function shell(title, back, content) {
     <header><a class="logo" href="/closet" aria-label="Fits closet">Fits</a>${back}</header>${content}</main></body></html>`;
 }
 
+const micIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>';
+
 function photoPicker(csrf, personalPhotos) {
   const options = personalPhotos ? `<div class="photo-options">
     <label class="file-label">Take a photo<input id="camera" disabled type="file" accept="image/*" capture="environment"></label>
@@ -23,7 +25,7 @@ function photoPicker(csrf, personalPhotos) {
   return `<section class="import-panel" aria-labelledby="photo-title">
     <h2 id="photo-title">Add from a photo</h2>
     <div class="import-grid">
-    <figure><img id="source-preview" src="${assets}sample.jpg" alt="Sample flat lay with a striped shirt, folded jeans, and a rust-colored dress" width="960" height="640"><figcaption><div class="photo-caption"><span id="source-caption">Sample photo</span><button id="photo-mic" class="secondary" type="button" aria-pressed="false" aria-describedby="voice-help" disabled><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg><span>Describe photo</span></button></div><small id="voice-help">Dictation uses your browser’s speech service.</small><div id="voice-status" role="status" aria-live="polite"></div></figcaption></figure>
+    <figure><img id="source-preview" src="${assets}sample.jpg" alt="Sample flat lay with a striped shirt, folded jeans, and a rust-colored dress" width="960" height="640"><figcaption><div class="photo-caption"><span id="source-caption">Sample photo</span><button id="photo-mic" class="secondary" type="button" aria-pressed="false" aria-describedby="voice-help" disabled>${micIcon}<span>Describe photo</span></button></div><small id="voice-help">Dictation uses your browser’s speech service.</small><div id="voice-status" role="status" aria-live="polite"></div></figcaption></figure>
     <div>${options}
     <form id="photo-import">${hidden('csrf', csrf)}${hidden('request_id', randomUUID())}
       <label for="piece-description">Describe the pieces (optional)</label>
@@ -75,7 +77,7 @@ function markers(candidates) {
   const boxes = candidates.map(piece => {
     if (!Array.isArray(piece.region) || piece.region.length !== 4 || !piece.region.every(Number.isFinite)) return '';
     const [x,y,w,h] = piece.region.map(n => Math.round(Math.min(1, Math.max(0, n)) * 1000));
-    return `<a href="#piece-${piece.index}" aria-label="Review piece ${piece.index+1}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" class="garment-outline"/><svg x="${x}" y="${y}" width="77" height="100" viewBox="0 0 55 55" preserveAspectRatio="xMinYMin meet"><circle cx="25" cy="25" r="21"/><text x="25" y="26" text-anchor="middle" dominant-baseline="middle">${piece.index+1}</text></svg></a>`;
+    return `<a href="#piece-${piece.index}" data-piece="${piece.index}" aria-label="Review piece ${piece.index+1}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" class="garment-outline"/><svg x="${x}" y="${y}" width="77" height="100" viewBox="0 0 55 55" preserveAspectRatio="xMinYMin meet"><circle cx="25" cy="25" r="21"/><text x="25" y="26" text-anchor="middle" dominant-baseline="middle">${piece.index+1}</text></svg></a>`;
   }).join('');
   return boxes ? `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" class="photo-markers" aria-label="Numbered garment suggestions">${boxes}</svg>` : '';
 }
@@ -87,7 +89,10 @@ export function reviewPage({ draft, candidates = [], csrf, message = '' }) {
     <h1>Review pieces</h1><p class="lede">Choose the pieces you own and correct any names before saving.</p>
     ${message ? `<p role="status">${esc(message)}</p>` : ''}
     ${names.length ? `<p>Your list: ${names.map(esc).join(', ')}. Check each match or choose another name.</p><datalist id="described-pieces">${[...new Set(names)].map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist>` : ''}
-    <figure class="review-image"><div><img src="/closet/image/original/${id}" alt="Original closet photo">${markers(candidates)}</div></figure>
+    <figure class="review-image"><div><img src="/closet/image/original/${id}" alt="Original closet photo">${markers(candidates)}</div>
+    ${candidates.length ? `<figcaption id="piece-voice" hidden><span id="piece-target">Tap a numbered piece to describe it.</span>
+      <button class="secondary" id="piece-mic" type="button" aria-pressed="false" aria-describedby="piece-voice-help" disabled hidden>${micIcon}<span>Describe piece</span></button>
+      <small id="piece-voice-help" hidden>Dictation uses your browser’s speech service.</small><p id="piece-voice-status" role="status"></p></figcaption>` : ''}</figure>
     <p class="expiry">${draft.keep_original ? 'You chose to keep this original.' : 'This unfinished photo expires '+esc(date(draft.expires_at))+'.'}</p>
     ${candidates.length ? `<form id="review" method="post" action="/closet/review/${id}">${hidden('csrf',csrf)}
     <div class="candidate-list">${candidates.map(candidate=>`<article id="piece-${candidate.index}" class="candidate">
