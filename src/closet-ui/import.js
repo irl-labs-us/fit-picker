@@ -73,29 +73,63 @@ function autosaveReview(form) {
   const prefix = 'fits-review:' + form.dataset.account + ':' + form.dataset.draft + ':';
   const status = document.querySelector('#autosave-status');
   const fields = Array.from(form.querySelectorAll('input[name^="name_"],input[name^="keep_"]'));
-  const unavailable = 'Autosave is unavailable in this browser. Save selected pieces before leaving.';
-  function restore() {
-    try {
-      let restored = false;
-      for (const field of fields) {
-        const saved = localStorage.getItem(prefix + field.name);
-        if (saved === null) continue;
-        if (field.type === 'checkbox') field.checked = saved === 'true';
-        else field.value = saved;
-        restored = true;
-      }
-      status.textContent = restored ? 'Review restored on this device.' : 'Your edits autosave in this browser as you review.';
-    } catch { status.textContent = unavailable; }
+  const pending = new Map();
+  let sending = false;
+  let timer;
+  function schedule(delay) {
+    clearTimeout(timer);
+    timer = setTimeout(sync, delay);
   }
-  restore();
-  window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
+  async function sync() {
+    if (sending || !pending.size) return;
+    clearTimeout(timer);
+    sending = true;
+    const batch = new Map(pending);
+    const body = new URLSearchParams(batch);
+    body.set('csrf', form.elements.csrf.value);
+    status.textContent = 'Saving to your account…';
+    let delay = 0;
+    try {
+      const response = await fetch('/closet/progress/' + form.dataset.draft, {method: 'POST', body, keepalive: true});
+      if (response.status !== 204) throw new Error('Save unavailable');
+      for (const [name, value] of batch) {
+        if (pending.get(name) !== value) continue;
+        pending.delete(name);
+        try {
+          if (localStorage.getItem(prefix + name) === value) localStorage.removeItem(prefix + name);
+        } catch { /* Sync still works without browser storage. */ }
+      }
+      if (!pending.size) status.textContent = 'Saved to your account.';
+    } catch {
+      status.textContent = 'Account save pending. Reconnect or sign in again to sync.';
+      delay = 5000;
+    } finally {
+      sending = false;
+      if (pending.size) schedule(delay);
+    }
+  }
+  for (const field of fields) {
+    let value;
+    try { value = localStorage.getItem(prefix + field.name); } catch { break; }
+    if (value === null) continue;
+    pending.set(field.name, value);
+    if (field.type === 'checkbox') field.checked = value === 'true';
+    else field.value = value;
+  }
+  status.textContent = 'Edits autosave to your account.';
+  sync();
+  window.addEventListener('online', sync);
+  window.addEventListener('pagehide', sync);
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sync(); });
   function record(event) {
     const field = event.target;
     if (!fields.includes(field)) return;
-    try {
-      localStorage.setItem(prefix + field.name, field.type === 'checkbox' ? String(field.checked) : field.value);
-      status.textContent = 'Review saved on this device.';
-    } catch { status.textContent = unavailable; }
+    const value = field.type === 'checkbox' ? String(field.checked) : field.value;
+    pending.set(field.name, value);
+    try { localStorage.setItem(prefix + field.name, value); } catch { /* Keep the edit pending in memory. */ }
+    status.textContent = 'Saving to your account…';
+    schedule(200);
   }
   form.addEventListener('input', record);
   form.addEventListener('change', record);

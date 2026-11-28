@@ -46,7 +46,7 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
         drafts: imports, csrf: user.csrf, personalPhotos: true, message: '' }));
     }
     if (action === 'review' && uuid.test(id) && !part) {
-      const draft = await lookup(drafts, id, 'id,state,expires_at,keep_original,created_at,candidates');
+      const draft = await lookup(drafts, id, 'id,state,expires_at,keep_original,created_at,candidates,review_progress');
       if (!draft) return missing();
       if (draft.state === 'confirmed') return redirect('/closet');
       return html(reviewPage({ account: user.uid, draft, csrf: user.csrf, candidates: draft.candidates.map((c, index) =>
@@ -105,6 +105,19 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
   if (!form) return invalid('Invalid form.');
   if (form.get('csrf') !== user.csrf) return reply(403, 'Reopen your closet.');
   const validName = name => typeof name === 'string' && name.trim().length > 0 && [...name.trim()].length <= 100;
+  if (action === 'progress' && uuid.test(id) && !part) {
+    const edits = {};
+    for (const [key, value] of form) {
+      if (key === 'csrf') continue;
+      if (/^name_\d{1,2}$/.test(key) && [...value].length <= 100) edits[key] = value;
+      else if (/^keep_(?:original|\d{1,2})$/.test(key) && ['true','false'].includes(value)) edits[key] = value === 'true';
+      else return invalid('Invalid review edit.');
+    }
+    const response = await api('/rest/v1/rpc/fits_save_review', 'POST', user.access, { draft_id: id, edits });
+    if (response.status === 400) return invalid('Invalid review edit.');
+    if (!response.ok) throw new Error('Unable to save review progress');
+    return await response.json() ? reply(204, '') : missing();
+  }
   if (path === '/closet/add' || (action === 'item' && uuid.test(id) && !part)) {
     const name = form.get('name')?.trim();
     if (!validName(name)) return invalid('Enter a piece name of up to 100 characters.');

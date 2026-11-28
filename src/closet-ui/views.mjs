@@ -84,6 +84,7 @@ function markers(candidates) {
 
 export function reviewPage({ account, draft, candidates = [], csrf, message = '' }) {
   const id = idPart(draft.id);
+  const progress = draft.review_progress || {};
   const names = candidates[0]?.descriptionNames || [];
   return shell('Review pieces', '<a href="/closet">My closet</a>', `
     <h1>Review pieces</h1><p class="lede">Choose the pieces you own and correct any names before saving.</p>
@@ -97,10 +98,10 @@ export function reviewPage({ account, draft, candidates = [], csrf, message = ''
     ${candidates.length ? `<form id="review" data-account="${esc(account)}" data-draft="${id}" method="post" action="/closet/review/${id}">${hidden('csrf',csrf)}
     <p id="autosave-status" role="status"></p><small>Dictate a piece name with your browser’s speech service.</small><div class="candidate-list">${candidates.map(candidate=>`<article id="piece-${candidate.index}" class="candidate">
     <img class="crop" src="/closet/image/candidate/${id}/${candidate.index}" alt="Crop of piece ${candidate.index+1}">
-    <div><label class="check select-piece"><input name="keep_${candidate.index}" type="checkbox" value="1">Save piece ${candidate.index+1}</label>
+    <div><label class="check select-piece"><input name="keep_${candidate.index}" ${progress['keep_'+candidate.index] ? 'checked' : ''} type="checkbox" value="1">Save piece ${candidate.index+1}</label>
     ${candidate.fromDescription ? '<small>Matched to your description</small>' : candidate.uncertain ? '<small>Suggested from a partial view</small>' : ''}
-    <label class="name-label">Piece name<input name="name_${candidate.index}" ${names.length ? 'list="described-pieces"' : ''} maxlength="100" value="${esc(candidate.name)}"></label><button class="secondary row-mic" type="button" aria-pressed="false" data-field="name_${candidate.index}" disabled>${micIcon}<span>Dictate name</span></button><small class="row-voice-status" role="status"></small>${candidate.alternatives?.length ? `<div class="type-options">${candidate.alternatives.map(name=>`<button type="button" class="text-button" data-name-field="name_${candidate.index}">${esc(name)}</button>`).join('')}</div>` : ''}</div></article>`).join('')}</div>
-    <div class="finalize"><label class="check"><input type="checkbox" name="keep_original" value="1" ${draft.keep_original?'checked':''}>Keep original photo</label>
+    <label class="name-label">Piece name<input name="name_${candidate.index}" ${names.length ? 'list="described-pieces"' : ''} maxlength="100" value="${esc(progress['name_'+candidate.index] ?? candidate.name)}"></label><button class="secondary row-mic" type="button" aria-pressed="false" data-field="name_${candidate.index}" disabled>${micIcon}<span>Dictate name</span></button><small class="row-voice-status" role="status"></small>${candidate.alternatives?.length ? `<div class="type-options">${candidate.alternatives.map(name=>`<button type="button" class="text-button" data-name-field="name_${candidate.index}">${esc(name)}</button>`).join('')}</div>` : ''}</div></article>`).join('')}</div>
+    <div class="finalize"><label class="check"><input type="checkbox" name="keep_original" value="1" ${(progress.keep_original ?? draft.keep_original)?'checked':''}>Keep original photo</label>
     <p>Once your pieces are saved, Fits deletes the original unless you keep it. Each saved piece keeps its own crop.</p>
     <button class="primary" type="submit">Save selected pieces</button><p role="status" id="selection-status" hidden></p></div></form>` : '<p>No pieces were identified. You can add any missed pieces by name in My closet.</p>'}
     <section class="draft-actions"><a href="/closet">Finish later</a>
