@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { closetPage, reviewPage } from './closet-ui/views.mjs';
-import { sampleImport } from './closet-ui/sample.mjs';
+import { unpackPhoto } from './closet-ui/detect.mjs';
+import { identifyPhoto, sampleImport } from './closet-ui/sample.mjs';
 
 const assetTypes = { 'closet.css': 'text/css', 'import.js': 'text/javascript', 'sample.jpg': 'image/jpeg' };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -41,7 +42,7 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
         list(drafts, 'select=id,state,expires_at,keep_original,created_at&or=(state.eq.pending,keep_original.eq.true)')
       ]);
       return html(closetPage({ items: inventory.map(i => ({ ...i, image_path: i.has_image ? '/closet/image/item/' + i.id : null })),
-        drafts: imports, csrf: user.csrf, personalPhotos: false, message: '' }));
+        drafts: imports, csrf: user.csrf, personalPhotos: true, message: '' }));
     }
     if (action === 'review' && uuid.test(id) && !part) {
       const draft = await lookup(drafts, id, 'id,state,expires_at,keep_original,created_at,candidates');
@@ -64,24 +65,31 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
 
   if (req.method !== 'POST') return reply(405, 'Method unavailable.');
   if (req.headers.origin !== origin) return reply(403, 'Invalid request origin.');
-  if (path === '/closet/import') {
-    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return invalid('Expected a sample selection.');
+  if (path === '/closet/import' || path === '/closet/photo') {
+    const personal = path === '/closet/photo';
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return invalid('Expected a photo selection.');
     const chunks = [];
     let bytes = 0;
     for await (const chunk of req) {
       bytes += chunk.length;
-      if (bytes > 4096) return reply(413, 'Please choose the built-in sample.');
+      if (bytes > (personal ? 960 * 960 * 4 + 4096 : 4096)) return reply(413, 'Photo too large.');
       chunks.push(chunk);
     }
     let body;
     try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { return invalid('Invalid selection.'); }
     if (body?.csrf !== user.csrf) return reply(403, 'Reopen your closet.');
-    if (!uuid.test(body.request_id) || body.consent !== true || (body.source !== 'sample' && body.sample !== 'everyday')
-        || Object.keys(body).some(k => !['source','sample','request_id','csrf','consent','keep_original'].includes(k)))
-      return invalid('Choose the sample and confirm to identify its pieces.');
+    if (!uuid.test(body.request_id) || body.consent !== true) return invalid('Confirm the photo before identifying clothes.');
+    if (!personal && ((body.source !== 'sample' && body.sample !== 'everyday') ||
+        Object.keys(body).some(k => !['source','sample','request_id','csrf','consent','keep_original'].includes(k))))
+      return invalid('Choose the built-in sample.');
     const existing = await lookup(drafts, body.request_id, 'id');
     if (!existing) {
-      const { original, candidates } = await sampleImport();
+      let photo;
+      if (personal) {
+        try { photo = unpackPhoto(body); } catch { return invalid('Unsupported photo. Please choose another image.'); }
+      }
+      const { original, candidates } = personal ? await identifyPhoto(photo) : await sampleImport();
+      if (!candidates.length) return reply(422, 'No pieces found.');
       await request(drafts, 'POST', 'on_conflict=account_id,id&select=id', {
         id: body.request_id, original, candidates, keep_original: body.keep_original === true
       }, 'resolution=ignore-duplicates,return=representation');

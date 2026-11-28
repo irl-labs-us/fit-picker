@@ -14,14 +14,14 @@ function isDetailOf(piece, other) {
   return width * height / (piece.w * piece.h) >= 0.9;
 }
 
-export async function detectPhoto({ width, height, rgb }) {
+export function unpackPhoto({ width, height, rgb }) {
   if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= maxEdge)) {
     throw new RangeError('Unsupported photo dimensions.');
   }
   if (typeof rgb !== 'string' || rgb.length !== width * height * 4 || !/^[A-Za-z0-9+/]+$/.test(rgb)) {
     throw new TypeError('Invalid photo pixels.');
   }
-  return detectPixels(width, height, Buffer.from(rgb, 'base64'));
+  return { width, height, data: Buffer.from(rgb, 'base64') };
 }
 
 export async function detectPixels(width, height, rgb) {

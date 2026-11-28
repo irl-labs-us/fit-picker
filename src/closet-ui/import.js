@@ -59,6 +59,7 @@ function setupImport(form) {
     preview.alt = sampleDescription;
     caption.textContent = 'Sample photo';
     purpose.textContent = samplePurpose;
+    consent.disabled = false;
     consent.checked = false;
     inputs.forEach(input => { input.value = ''; });
     button.disabled = false;
@@ -71,6 +72,7 @@ function setupImport(form) {
     if (!file) return;
     resetSample();
     const active = revision;
+    consent.disabled = true;
     button.disabled = true;
     try {
       if (file.size > 24 * 1024 * 1024) throw new Error('Choose a photo smaller than 24 MB.');
@@ -85,7 +87,11 @@ function setupImport(form) {
     } catch (error) {
       if (active === revision) notify(error.message || 'Try another photo.');
     } finally {
-      if (active === revision) button.disabled = false;
+      if (active === revision) {
+        consent.checked = false;
+        consent.disabled = false;
+        button.disabled = false;
+      }
     }
   });
 
@@ -100,15 +106,13 @@ function setupImport(form) {
     notify('Identifying pieces…');
     try {
       if (source) {
-        const rgb = encodePixels(source);
-        const { candidates } = await post('/closet/detect', { csrf, consent: true, width: source.width, height: source.height, rgb });
-        if (!candidates.length) throw new Error('No pieces found. Try a clearer photo or add the piece by name.');
-        body.original = source.toDataURL('image/jpeg', 0.8);
-        body.candidates = candidates.map(piece => ({ name: piece.name, region: piece.region, image: cropPiece(source, piece.region) }));
+        body.width = source.width;
+        body.height = source.height;
+        body.rgb = encodePixels(source);
       } else {
         body.source = 'sample';
       }
-      const result = await post('/closet/import', body);
+      const result = await post(source ? '/closet/photo' : '/closet/import', body);
       if (typeof result.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(result.id)) throw new Error('Reopen My closet to find your draft.');
       window.location.assign('/closet/review/' + result.id);
     } catch (error) {
@@ -127,6 +131,7 @@ async function post(path, payload) {
   if (response.status === 401 || (response.redirected && new URL(response.url).pathname === '/login')) {
     throw new Error('Your session ended. Sign in again to continue.');
   }
+  if (response.status === 422) throw new Error('No pieces found. Try a clearer photo or add a piece by name.');
   if (!response.ok) throw new Error('Fits could not save this draft. Try again or add a piece by name.');
   return response.json();
 }
@@ -160,15 +165,4 @@ function encodePixels(canvas) {
   const chunks = [];
   for (let i = 0; i < rgb.length; i += 8192) chunks.push(String.fromCharCode(...rgb.subarray(i, i + 8192)));
   return btoa(chunks.join(''));
-}
-
-function cropPiece(source, [x, y, width, height]) {
-  const w = Math.max(1, Math.round(width * source.width));
-  const h = Math.max(1, Math.round(height * source.height));
-  const scale = Math.min(1, 420 / Math.max(w, h));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(w * scale));
-  canvas.height = Math.max(1, Math.round(h * scale));
-  canvas.getContext('2d').drawImage(source, x * source.width, y * source.height, w, h, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.8);
 }
