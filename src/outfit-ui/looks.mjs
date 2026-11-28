@@ -1,3 +1,4 @@
+import { reviewWear } from './diary.mjs';
 import { selectLooks } from './select.mjs';
 
 function element(tag, text, className) {
@@ -13,7 +14,7 @@ function closetLink(label) {
   return link;
 }
 
-function outfitCard(look, index) {
+function outfitCard(look, index, inventory) {
   const card = element('article', '', index ? 'alt' : 'box');
   card.append(element('h3', look.pieces.map(piece => piece.name).join(' + ')));
   const images = element('ul', '', 'pieces');
@@ -27,6 +28,10 @@ function outfitCard(look, index) {
   }
   if (images.childElementCount) card.append(images);
   card.append(element('p', look.reason));
+  const review = element('button', 'Review what I wore', 'primary');
+  review.type = 'button';
+  review.onclick = () => reviewWear(look.pieces, inventory);
+  card.append(review);
   return card;
 }
 
@@ -56,7 +61,7 @@ export async function renderLooks(plan) {
     looks.forEach((look, index) => {
       if (index === 0) host.append(element('h2', 'Your primary fit'));
       if (index === 1) host.append(element('h2', looks.length === 3 ? 'Two alternatives' : 'One alternative'));
-      host.append(outfitCard(look, index));
+      host.append(outfitCard(look, index, items));
     });
     if (shortage) host.append(element('p', shortage), closetLink('Review my closet'));
   } catch (error) {

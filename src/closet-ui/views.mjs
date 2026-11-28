@@ -63,7 +63,7 @@ export function closetPage({ account, items = [], drafts = [], csrf, message = '
   const pending = drafts.filter(draft => draft.state !== 'confirmed');
   const retained = drafts.filter(draft => draft.state === 'confirmed' && draft.keep_original);
   return shell('My closet', '<a href="/profile">Your profile</a>', `
-    <h1 data-closet-account="${esc(account)}">My closet</h1><p><a href="/closet/outfits">Find an outfit</a></p>${message ? `<p role="status">${esc(message)}</p>` : ''}
+    <h1 data-closet-account="${esc(account)}">My closet</h1><p><a href="/closet/outfits">Find an outfit</a> · <a href="/closet/outfits#diary">Wear diary</a></p>${message ? `<p role="status">${esc(message)}</p>` : ''}
     <form method="post" action="/closet/add" class="quick-add">${hidden('csrf', csrf)}${hidden('request_id', randomUUID())}
     <label for="piece-name">Add a piece by name</label><div class="add-row"><input id="piece-name" name="name" maxlength="100" placeholder="e.g. Black linen trousers" required><button class="secondary">Add piece</button></div></form>
     ${pending.length ? `<section><h2>Unfinished reviews</h2>${pending.map(draft=>pendingCard(draft,csrf)).join('')}</section>` : ''}
