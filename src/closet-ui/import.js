@@ -109,8 +109,14 @@ function autosaveReview(form) {
     }
   }
   for (const field of fields) {
+    const checkbox = field.type === 'checkbox';
+    const valueChanged = checkbox ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
+    if (valueChanged) {
+      record({target: field});
+      continue;
+    }
     let value;
-    try { value = localStorage.getItem(prefix + field.name); } catch { break; }
+    try { value = localStorage.getItem(prefix + field.name); } catch { continue; }
     if (value === null) continue;
     pending.set(field.name, value);
     if (field.type === 'checkbox') field.checked = value === 'true';
