@@ -7,3 +7,5 @@ For everything else (questions about the framework itself, editing `FRAMEWORK.md
 ## Design decisions during the prototype
 
 Follow the project-specific design guidance in [AGENTS.md](AGENTS.md#design-decisions-during-the-prototype) at the next unresolved interface decision or handoff.
+
+After creating a feature PR or pushing new commits, follow “After every agent push to a feature PR” in `AGENTS.md` through independent review and hosted checks.
