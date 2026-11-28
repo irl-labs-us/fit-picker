@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Find an outfit · Fits</title>
+<link rel="stylesheet" href="/closet/outfits/outfits.css"></head><body><main><header><i>Fits</i><span><a href="/closet">My closet</a></span></header>
+<form id="chat"><h1><label for="answer">What kind of outfit are you looking for?</label></h1><p>Describe an occasion or talk me through your plans.</p><textarea id="answer" required rows="4" maxlength="4000" placeholder="Dinner on a rooftop tonight, and it might be chilly."></textarea><div class="actions"><button class="primary">Continue</button><button class="link" type="button" id="preset">Try an example day</button></div></form>
+<form class="box" id="editor" hidden><h1 id="editTitle"></h1><p class="note" id="origin"></p><details id="original" hidden><summary>My original description</summary><p class="summary" id="verbatim"></p></details><button type="button" class="link" id="switch"></button><div id="fields"></div><button class="primary">Show my fits</button> <button type="button" class="link" id="cancel">Cancel</button></form>
+<section id="review" hidden><div class="section-head"><h2 id="resultTitle"></h2><button class="link" id="change">Edit plan</button></div><p class="note" id="source"></p><div id="timeline"></div><button class="link" id="restart">Find another outfit</button>
+<div id="looks" aria-live="polite"></div></section></main><script type="module" src="/closet/outfits/plan.js"></script></body></html>
