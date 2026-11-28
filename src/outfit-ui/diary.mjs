@@ -34,12 +34,12 @@ function openScreen(heading) {
   return screen;
 }
 
-function localDate() {
+export function localDate() {
   const now = new Date();
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
 
-function displayDate(date) {
+export function displayDate(date) {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(year, month - 1, day).toLocaleDateString(undefined, {year:'numeric', month:'long', day:'numeric'});
 }
@@ -88,6 +88,7 @@ async function write(path, fields, success) {
     saving = false;
     controls.forEach(control => { control.disabled = false; });
   }
+  document.dispatchEvent(new Event('wear-diary-changed'));
   await historyView(success);
 }
 

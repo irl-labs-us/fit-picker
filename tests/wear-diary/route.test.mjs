@@ -7,10 +7,11 @@ const id = '00000000-0000-4000-8000-000000000002';
 const garment = '00000000-0000-4000-8000-000000000003';
 const row = { id, worn_on: '2026-11-28', pieces: [{ id: garment, name: 'Raincoat' }], version: 1 };
 
-function exercise({ replies = [], fields = {}, remove = false, method = 'POST', user = true, origin = 'https://fits.test' } = {}) {
+function exercise({ replies = [], fields = {}, remove = false, recentDate, method = 'POST', user = true, origin = 'https://fits.test' } = {}) {
   const requests = [];
   const options = {
-    path: remove ? '/closet/diary/delete' : '/closet/diary', req: { method, headers: { origin } },
+    path: recentDate ? '/closet/diary/recent' : remove ? '/closet/diary/delete' : '/closet/diary',
+    req: { method, headers: { origin }, url:'/closet/diary/recent?today=' + recentDate },
     origin: 'https://fits.test', user: user ? { uid: wearer, csrf: 'fictional', access: 'user-token' } : null,
     formFields: async () => new URLSearchParams({ id, csrf: 'fictional', version: '0',
       worn_on: row.worn_on, pieces: JSON.stringify([garment]), ...fields }),
@@ -63,4 +64,14 @@ test('unconfirmed, malformed and unauthorized requests do not write', async () =
     assert.equal(result.status, expected);
     assert.deepEqual(result.requests, []);
   }
+});
+
+test('recent history is read-only and filters the owner and both local date boundaries',async()=>{
+  const result = await exercise({method:'GET', recentDate:'2026-01-04', replies:[[200,[row]]]});
+  const query = new URL(result.requests[0].url,'https://fits.test').searchParams;
+  assert.equal(query.get('account_id'),'eq.' + wearer);
+  assert.deepEqual(query.getAll('worn_on'),['gte.2025-12-22','lte.2026-01-04']);
+  assert.equal((await exercise({recentDate:'2026-01-04'})).status,405);
+  assert.equal((await exercise({method:'GET',recentDate:'2026-02-30'})).status,400);
+  assert.equal((await exercise({method:'GET',recentDate:'2026-01-04',user:false})).status,401);
 });

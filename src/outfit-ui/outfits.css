@@ -17,3 +17,4 @@ a{color:#512c37}
 #diary .box .link + .link{margin-left:12px}
 #diary-status{margin-top:14px}
 #diary-status:empty{display:none}
+.repeat-picker{margin:18px 0}.repeat-picker summary{color:#512c37;cursor:pointer;padding:12px 0}.repeat-picker select{max-width:100%}
