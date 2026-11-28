@@ -334,9 +334,13 @@ def test_agent_sessions_shape_startup_and_matrix(
 @pytest.mark.parametrize("custom", [False, True])
 def test_actual_tracked_template_adoption(tmp_path, profile, mode, custom):
     import shutil
-    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=SOURCE).decode().split("\0")
+    # Adopt a clean template in every matrix cell. An installed project keeps
+    # the original tracked inputs in its scaffold bundle.
+    bundle = SOURCE / ".agentic-org-scaffold"
+    template = bundle if bundle.is_dir() else SOURCE
+    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=template).decode().split("\0")
     for relative in filter(None, tracked):
-        source = SOURCE / relative
+        source = template / relative
         if source.is_file():
             dest = tmp_path / relative
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -348,8 +352,8 @@ def test_actual_tracked_template_adoption(tmp_path, profile, mode, custom):
         raw["repository"].update(remote="origin", integration_branch="staging", release_branch="main")
         path.write_text(json.dumps(raw))
     config = load_framework_config(repo=tmp_path, required=True)
-    desired = desired_files(SOURCE, config)
-    changes, hashes = plan_changes(tmp_path, desired, bootstrap_hashes=canonical_bootstrap_hashes(SOURCE, config))
+    desired = desired_files(template, config)
+    changes, hashes = plan_changes(tmp_path, desired, bootstrap_hashes=canonical_bootstrap_hashes(template, config))
     apply_changes(tmp_path, changes, hashes)
     assert diagnose(tmp_path, config)[0] == []
     assert not (tmp_path / ".github/workflows/template-quality.yml").exists()
