@@ -1,4 +1,4 @@
-import { renderLooks } from './looks.mjs';
+import { weatherForPlan, resetWeather } from './weather-ui.mjs';
 const el = id => document.getElementById(id);
 const periods = ['Morning','Afternoon','Evening'];
 const sample = ['Walk to work', 'At the office', 'Walk to dinner'];
@@ -68,7 +68,7 @@ function edit(){
 el('change').onclick=()=>{draft=structuredCopy(saved);origin=savedOrigin;description=savedDescription;edit()};
 function structuredCopy(data){return data.map(x=>({...x}))}
 el('cancel').onclick=()=>show(saved?'review':'chat');
-el('restart').onclick=()=>{saved=null;el('answer').value='';show('chat')};
+el('restart').onclick=()=>{resetWeather();saved=null;el('answer').value='';show('chat')};
 el('editor').onsubmit=e=>{
   e.preventDefault();
   if(!draft.some(p=>p.activity.trim())){
@@ -86,9 +86,12 @@ el('editor').onsubmit=e=>{
     const row=node('div','','row'),aside=node('div',''),info=node('div','');
     aside.append(node('strong',single?'Occasion':periods[i]),node('small',p.time));
     info.append(node('strong',p.activity,'summary'),node('small',p.setting==='Unspecified'?'':p.setting));
+    const weather = node('small','','period-weather');
+    weather.dataset.index = i;
+    info.append(weather);
     row.append(aside,info);el('timeline').append(row);
   });
-  renderLooks(saved);
+  weatherForPlan(saved);
   show('review');
 };
 

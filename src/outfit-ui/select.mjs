@@ -29,7 +29,7 @@ const occasions = [
   { name: 'the day', preferred: /\b(jeans|tees?|knit|sweater|cardigan|sneakers?)\b/i }
 ];
 
-export function selectLooks(items, plan) {
+export function selectLooks(items, plan, weatherAdvice) {
   const activity = plan.map(part => part.activity).join(' ');
   const outdoors = plan.some(part => part.setting === 'Outdoors') || /\b(outdoors?|outside)\b/i.test(activity);
   const context = activity + (outdoors ? ' outdoors' : '');
@@ -63,11 +63,13 @@ export function selectLooks(items, plan) {
 
   const used = new Set();
   const looks = [];
-  const needsLayer = outdoors || /\b(chilly|cold|cool|rain|breezy)\b/i.test(activity);
+  const needsLayer = (weatherAdvice?.need ?? outdoors) || /\b(chilly|cold|cool|rain|breezy)\b/i.test(activity);
   for (const base of bases) {
     if (base.some(item => used.has(item.id))) continue;
     const pieces = [...base];
-    const layer = needsLayer && groups.layer.find(item => !used.has(item.id));
+    const availableLayers = groups.layer.filter(item => !used.has(item.id));
+    const rainLayer = weatherAdvice?.wetPeriod && availableLayers.find(item => /raincoat|rain jacket|rain shell|waterproof/i.test(item.name));
+    const layer = needsLayer && (rainLayer || availableLayers[0]);
     const shoe = groups.shoe.find(item => !used.has(item.id));
     if (layer) pieces.push(layer);
     if (shoe) pieces.push(shoe);
@@ -77,7 +79,20 @@ export function selectLooks(items, plan) {
     if (anchor && looks.length === 0) reason = `For ${occasion.name}, start with ${anchor.name}.`;
     else if (base.length === 1) reason = `${base[0].name} gives you a one-piece option for ${occasion.name}.`;
     else reason = `Pair ${base[0].name} with ${base[1].name} for ${occasion.name}.`;
-    if (layer) reason += ` Bring ${layer.name} as an extra layer.`;
+    if (weatherAdvice?.need) {
+      const {part, later} = weatherAdvice;
+      const when = part.activity + ' at ' + part.time;
+      const conditions = weatherAdvice.reason;
+      if (layer) reason += ' ' + (later ? 'Carry ' : 'Wear ') + layer.name + ' for ' + when + ' (' + conditions + ').';
+      else reason += ' For ' + when + ', expect ' + conditions + '. No extra layer is available for this option.';
+      if (weatherAdvice.wetPeriod && weatherAdvice.wetPeriod.part !== part) {
+        const wet = weatherAdvice.wetPeriod;
+        reason += ' Also plan for ' + wet.reason + ' during ' + wet.part.activity + ' at ' + wet.part.time + '.';
+      }
+      if (weatherAdvice.wetPeriod && layer && !rainLayer) reason += ' Check whether this layer suits wet weather.';
+    } else if (!layer && weatherAdvice?.mild) {
+      reason += ' Your timed outdoor plans look mild. No extra layer is suggested.';
+    } else if (layer) reason += ` Bring ${layer.name} as an extra layer.`;
     looks.push({ pieces, reason });
     for (const item of pieces) used.add(item.id);
     if (looks.length === 3) break;

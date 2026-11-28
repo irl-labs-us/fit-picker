@@ -1,3 +1,4 @@
+import { weatherRoute } from './weather-route.mjs';
 import { readFileSync } from 'node:fs';
 import { wearDiaryRoute } from './wear-diary.mjs';
 import { closetPage, reviewPage } from './closet-ui/views.mjs';
@@ -6,13 +7,16 @@ import { unpackPhoto } from './closet-ui/detect.mjs';
 import { identifyPhoto, sampleImport } from './closet-ui/sample.mjs';
 
 const assetTypes = { 'microphone.mjs': 'text/javascript', 'description.mjs': 'text/javascript', 'closet.css': 'text/css', 'import.js': 'text/javascript', 'sample.jpg': 'image/jpeg' };
-const outfitFiles = { 'diary.mjs': 'text/javascript', 'plan.js': 'text/javascript', 'looks.mjs': 'text/javascript', 'select.mjs': 'text/javascript', 'outfits.css': 'text/css' };
+const outfitFiles = { 'weather-ui.mjs':'text/javascript', 'weather-hours.mjs':'text/javascript', 'diary.mjs': 'text/javascript', 'plan.js': 'text/javascript', 'looks.mjs': 'text/javascript', 'select.mjs': 'text/javascript', 'outfits.css': 'text/css' };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const items = '/rest/v1/fits_closet_items';
 const drafts = '/rest/v1/fits_closet_imports';
 
 export async function closetRoute({ req, path, user, origin, api, formFields, reply, html, redirect }) {
   const [, , action, id, part, extra] = path.split('/');
+  if (path.startsWith('/closet/weather/')) {
+    return weatherRoute({req,path,user,origin,api,formFields,reply});
+  }
   if (path === '/closet/diary' || path === '/closet/diary/delete') {
     return wearDiaryRoute({ req, path, user, origin, api, formFields, reply });
   }
