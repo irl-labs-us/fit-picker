@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "profile": "lightweight",
+  "product_name": "Fits",
+  "repository": {
+    "slug": "irl-labs-us/fit-picker",
+    "remote": "origin",
+    "integration_branch": "staging",
+    "release_branch": "main"
+  },
+  "leadership": {
+    "principal": "Angela Orthmeyer",
+    "strategy_lead": "Angela Orthmeyer"
+  },
+  "git_governance": {
+    "operator_mode": "single-human",
+    "agent_sessions": "parallel",
+    "ledger_url": null,
+    "high_risk_paths": [
+      "src/auth/",
+      "src/shared/",
+      "db/"
+    ],
+    "forbidden_paths": [
+      ".env",
+      ".idea/",
+      "node_modules/"
+    ]
+  },
+  "modules": {
+    "customer_feedback": true,
+    "ai_output_discipline": true,
+    "manifest_sync": false,
+    "agent_governance": true
+  }
+}
