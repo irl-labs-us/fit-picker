@@ -11,6 +11,10 @@ const categories = [
   ['top', /\b(?:shirts?|tees?|tshirts?|blouses?|sweaters?|knits?|tops?|tanks?|polos?|hoodies?|turtlenecks?|sweatshirts?|pullovers?|camisoles?|bodysuits?|henleys?|button[- ](?:down|up)s?)\b/i]
 ];
 
+export function garmentType(name) {
+  return categories.find(([, pattern]) => pattern.test(name))?.[0];
+}
+
 const occasions = [
   { name: 'the celebration', activity: /\b(wedding|ceremony|gala|cocktail|formal|dressy|reception)\b/i,
     preferred: /\b(silk|satin|lace|dress|gown|jumpsuit|heels?|flats?|tailored|blazer)\b/i },
@@ -39,7 +43,7 @@ export function selectLooks(items, plan) {
     const name = item.name.trim().replace(/\s+/g, ' ').toLowerCase();
     if (seenNames.has(name)) continue;
     seenNames.add(name);
-    const type = categories.find(([, pattern]) => pattern.test(item.name))?.[0];
+    const type = garmentType(item.name);
     if (!type || (avoidDress && type === 'dress') || (avoidSkirt && /\bsk(?:irt|ort)s?\b/i.test(item.name))) continue;
     groups[type].push(item);
   }
