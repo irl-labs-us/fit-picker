@@ -1,0 +1,571 @@
+#!/usr/bin/env python3
+"""Plan or apply an idempotent Agentic Organization Framework installation."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from framework_config import FrameworkConfig, FrameworkConfigError, load_framework_config
+
+MANIFEST_NAME = ".agentic-org.generated.json"
+BUNDLE_DIR = ".agentic-org-scaffold"
+SEED_ONCE = {
+    "docs/governance/AGENT_GOVERNANCE.md",
+    "docs/strategy/STRATEGY.md",
+    "docs/operations/CURRENT_CONTEXT.md",
+    "docs/operations/records.json",
+    "docs/operations/review-config.json",
+}
+
+BUNDLE_SOURCES = (
+    "MIGRATIONS.md",
+    "examples/operations/README.md",
+    "examples/operations/approved-records.json",
+    'ASSESS.md',
+    'OPERATIONS.md',
+    'scripts/operating_records.py',
+    'scripts/operating_review.py',
+    'scripts/run_evaluations.py',
+    'templates/github-workflows/operating-review.yml',
+    'templates/github-workflows/operating-evidence.yml',
+    'templates/assessment/IMPROVEMENT.md',
+    'templates/assessment/INTAKE.md',
+    'templates/assessment/ORGANIZATION.md',
+    'templates/assessment/REPORT.md',
+    'examples/operations/eval-outputs.json',
+    'examples/operations/eval-regression.json',
+    'examples/operations/eval-suite.json',
+    'examples/operations/records.json',
+    'examples/operations/review-config.json',
+
+    "FRAMEWORK.md",
+    "templates/STRATEGY_TEMPLATE.md",
+    "scripts/conformance/__init__.py",
+    "scripts/conformance/README.md",
+    "scripts/conformance/fixtures.py",
+    "scripts/conformance/protocol.py",
+    "scripts/conformance/reference_adapter.py",
+    "scripts/tests/test_conformance.py",
+    "AGENTS.md",
+    ".github/pull_request_template.md",
+    ".github/workflows/git-governance.yml",
+    ".github/workflows/template-quality.yml",
+    "scripts/framework_config.py",
+    "scripts/scaffold_framework.py",
+    "scripts/framework_doctor.py",
+    "scripts/check_git_governance.py",
+    "scripts/check_pr_readiness.py",
+    "scripts/create_feature_worktree.py",
+    "scripts/create_release_pr.py",
+    "scripts/sync_pr_manifest.py",
+    "scripts/customer_feedback_harness.py",
+    "scripts/build_weekly_feedback_review.py",
+    "scripts/tests/test_agentic_org_framework.py",
+    "templates/GIT_OPERATIONS_COVENANT.md",
+    "templates/AGENT_GOVERNANCE_TEMPLATE.md",
+    "templates/LIGHTWEIGHT_MISSION_TEMPLATE.md",
+    "templates/MISSION_PACKET_TEMPLATE.md",
+    "templates/SINGLE_HUMAN_MISSION_TEMPLATE.md",
+    "templates/SINGLE_HUMAN_PULL_REQUEST_TEMPLATE.md",
+    "templates/SMALL_TEAM_PULL_REQUEST_TEMPLATE.md",
+    "templates/SHAREABLE_AGENT_ORG_AND_COMMUNICATION_BUS.md",
+    "templates/GIT_WORK_REGISTRY.md",
+    "templates/AI_OUTPUT_DISCIPLINE_TEMPLATE.md",
+    "templates/control-matrix.json",
+    "templates/github-workflows/release-pr-sync.yml",
+    "templates/github-workflows/feature-pr-manifest-sync.yml",
+    "templates/customer-feedback/FEEDBACK_HARNESS_TEMPLATE.md",
+    "templates/customer-feedback/BUILD_AGENT_INSTRUCTIONS_TEMPLATE.md",
+    "templates/customer-feedback/HAPPY_PATH_REGISTRY_TEMPLATE.md",
+    "templates/customer-feedback/feedback-record.md",
+    "templates/customer-feedback/happy-path.md",
+    "templates/customer-feedback/weekly-review.md",
+)
+
+
+@dataclass(frozen=True)
+class PlannedChange:
+    action: str
+    path: str
+    content: bytes | None = None
+
+
+def _hash(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def _render(text: str, config: FrameworkConfig, *, replace_branches: bool = False) -> str:
+    ledger_template = "https://github.com/<org>/<repo>/issues/<lease-ledger-issue-number>"
+    if config.git_governance.ledger_url:
+        text = text.replace(ledger_template, config.git_governance.ledger_url)
+        text = text.replace(
+            "<lease-ledger-issue-number>",
+            config.git_governance.ledger_url.rsplit("/", 1)[-1],
+        )
+    else:
+        mode_label = "small-team" if config.small_team_mode else "solo-operator"
+        text = text.replace(ledger_template, f"N/A ({mode_label} mode)")
+        text = text.replace("<lease-ledger-issue-number>", "not-applicable")
+    replacements = {
+        "{Operators}": _operator_list(config),
+        "{Operators Approver}": config.git_governance.operators_approver
+        or "N/A (not small-team mode)",
+        "{Merge Authority}": (
+            f"any of {_operator_list(config)}; high-risk work gets a fresh agent review "
+            "or another operator's review first"
+            if config.small_team_mode
+            else config.leadership.principal
+        ),
+        "{Your Product}": config.product_name,
+        "{CEO}": config.leadership.principal,
+        "{Strategy & Portfolio Lead}": config.leadership.strategy_lead,
+        "{Assurance Owner}": config.leadership.assurance_owner,
+        "<org>/<repo>": config.repository.slug,
+        "__INTEGRATION_BRANCH__": config.repository.integration_branch,
+        "__RELEASE_BRANCH__": config.repository.release_branch,
+        "__REMOTE__": config.repository.remote,
+    }
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+    if replace_branches:
+        text = re.sub(r"\borigin(?=/|\s)", config.repository.remote, text)
+        text = re.sub(r"\bstaging\b", config.repository.integration_branch, text)
+        text = re.sub(r"\bmain\b", config.repository.release_branch, text)
+    return text
+
+
+def _operator_list(config: FrameworkConfig) -> str:
+    operators = config.git_governance.operators
+    if not operators:
+        return "N/A (not small-team mode)"
+    if len(operators) == 1:
+        return operators[0]
+    return ", ".join(operators[:-1]) + " and " + operators[-1]
+
+
+def _startup(config: FrameworkConfig) -> str:
+    lines = [
+        "# Agent startup",
+        "",
+        "Read these project controls before substantive work:",
+        "",
+        "- `FRAMEWORK.md` (canonical specification)",
+        "- `docs/strategy/STRATEGY.md` (owner-approved strategy; drafts authorize no work)",
+        "- `docs/operations/CURRENT_CONTEXT.md` (current mission and unresolved decisions)",
+        "- `docs/CONTROL_MATRIX.md`",
+        "- `docs/governance/AGENT_GOVERNANCE.md`",
+    ]
+    if config.governed_mode:
+        lines.append("- `docs/coordination/GIT_OPERATIONS_COVENANT.md`")
+    if config.multi_human_mode:
+        lines.append("- `docs/coordination/GIT_WORK_REGISTRY.md`")
+    if config.modules.customer_feedback:
+        lines.append("- `docs/customer-feedback/BUILD_AGENT_INSTRUCTIONS.md` for customer-facing work")
+    if config.modules.ai_output_discipline:
+        lines.append("- `docs/design/AI_OUTPUT_DISCIPLINE.md` for AI-generated output")
+    lines.extend(["", "## How this repository is operated", ""])
+    lines.extend(_operating_rules(config))
+    lines.extend(["", "This file is generated from `.agentic-org.json`.", ""])
+    return "\n".join(lines)
+
+
+def _operating_rules(config: FrameworkConfig) -> list[str]:
+    integration = config.repository.integration_branch
+    if config.small_team_mode:
+        rules = [
+            f"- Operator mode `small-team`: {_operator_list(config)} may each merge into "
+            f"`{integration}`, including their own pull requests. There is no lease ledger and "
+            "no single Merge Steward. Agents never merge or mark a pull request ready.",
+            "- Claim work before starting: assign the tracking issue or ticket to the operator "
+            "directing the work. Open the pull request as a draft at the first commit so the "
+            "other operators can see what is in flight.",
+            "- A high-risk pull request needs a fresh agent review (a session with no memory of "
+            "writing it) or another operator's review, recorded under Risk and review evidence, "
+            "before its author merges it.",
+        ]
+    elif config.multi_human_mode:
+        rules = [
+            "- Operator mode `multi-human`: only the Merge Steward on duty merges. Hold a "
+            "granted lease in the live ledger before substantive repository work.",
+        ]
+    else:
+        rules = [
+            f"- Operator mode `single-human`: {config.leadership.principal} is the only person "
+            f"who merges into `{integration}`. Agents never merge or mark a pull request ready.",
+        ]
+    if config.parallel_sessions:
+        rules.extend(
+            [
+                "- Agent sessions `parallel`: give every agent session its own isolated "
+                "worktree and single-use branch. Never share a checkout between sessions.",
+                "- Before starting, list open pull requests and worktrees. If another session, "
+                "yours or anyone else's, touches the same files, agree an order with its owner "
+                "first: one writer per file scope.",
+                "- Open the pull request as a draft at the first commit so concurrent sessions "
+                "are visible to everyone directing agents.",
+            ]
+        )
+    else:
+        rules.append(
+            "- Agent sessions `one`: each operator runs one agent session at a time. Before "
+            "starting a second concurrent session, switch `git_governance.agent_sessions` to "
+            "`parallel` and rerun the scaffold."
+        )
+    return rules
+
+
+def _agent_guidance(config: FrameworkConfig) -> str:
+    mission = (
+        "docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md"
+        if config.profile == "lightweight"
+        else "docs/coordination/MISSION_PACKET_TEMPLATE.md"
+    )
+    return f"""# Agent instructions
+
+Before substantive work, read:
+
+- `.agentic-org.json`
+- `docs/CONTROL_MATRIX.md`
+- `docs/coordination/AGENT_STARTUP.md`
+
+Use `{mission}` for assignments. Follow the configured Git governance checks
+for repository work. Treat human approval and evidence quality as human
+decisions even when a record is mechanically validated.
+"""
+
+
+def _control_matrix(source: Path, config: FrameworkConfig) -> str:
+    raw = json.loads((source / "templates/control-matrix.json").read_text(encoding="utf-8"))
+    enabled = {
+        "always",
+        "agent_governance",
+        config.profile,
+        config.git_governance.operator_mode,
+        f"{config.git_governance.agent_sessions}-sessions",
+    }
+    enabled.update(
+        name
+        for name in ("customer_feedback", "ai_output_discipline", "manifest_sync")
+        if getattr(config.modules, name)
+    )
+    rows = [
+        row
+        for row in raw["controls"]
+        if enabled.intersection(
+            row["module"] if isinstance(row["module"], list) else [row["module"]]
+        )
+    ]
+    lines = [
+        "# Control Matrix",
+        "",
+        f"Generated from `templates/control-matrix.json` schema {raw['schema_version']} for the `{config.profile}` agent profile, `{config.git_governance.operator_mode}` repository operator mode, and `{config.git_governance.agent_sessions}` agent sessions.",
+        "The matrix states where a control is enforced and where human judgment remains authoritative.",
+        "Runtime assurance distinguishes policy documented, adapter tested (version and test evidence), and deployment enforced (environment and boundary evidence). Doctor checks artifacts; it does not certify runtime enforcement.",
+        "",
+        "| ID | Control | Risk addressed | Owner | Evidence | Failure behavior | Status |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for row in rows:
+        values = [
+            row["id"],
+            row["control"],
+            row["risk"],
+            row["owner"],
+            row["evidence"],
+            row["failure"],
+            row["status"],
+        ]
+        lines.append("| " + " | ".join(str(value).replace("|", "\\|") for value in values) + " |")
+    lines.extend(["", "Generated file: edit the versioned source table, then rerun the scaffold.", ""])
+    return "\n".join(lines)
+
+
+def _file_mapping(config: FrameworkConfig) -> dict[str, str]:
+    mapping = {
+        "MIGRATIONS.md": "MIGRATIONS.md",
+        "examples/operations/README.md": "examples/operations/README.md",
+        "examples/operations/approved-records.json": "examples/operations/approved-records.json",
+        'ASSESS.md': 'ASSESS.md',
+        'OPERATIONS.md': 'OPERATIONS.md',
+        'scripts/operating_records.py': 'scripts/operating_records.py',
+        'scripts/operating_review.py': 'scripts/operating_review.py',
+        'scripts/run_evaluations.py': 'scripts/run_evaluations.py',
+        'templates/github-workflows/operating-review.yml': 'templates/github-workflows/operating-review.yml',
+        'templates/github-workflows/operating-evidence.yml': 'templates/github-workflows/operating-evidence.yml',
+        'templates/assessment/IMPROVEMENT.md': 'templates/assessment/IMPROVEMENT.md',
+        'templates/assessment/INTAKE.md': 'templates/assessment/INTAKE.md',
+        'templates/assessment/ORGANIZATION.md': 'templates/assessment/ORGANIZATION.md',
+        'templates/assessment/REPORT.md': 'templates/assessment/REPORT.md',
+        'examples/operations/eval-outputs.json': 'examples/operations/eval-outputs.json',
+        'examples/operations/eval-regression.json': 'examples/operations/eval-regression.json',
+        'examples/operations/eval-suite.json': 'examples/operations/eval-suite.json',
+        'examples/operations/records.json': 'examples/operations/records.json',
+        'examples/operations/review-config.json': 'examples/operations/review-config.json',
+
+        "FRAMEWORK.md": "FRAMEWORK.md",
+        "templates/STRATEGY_TEMPLATE.md": "docs/strategy/STRATEGY.md",
+        **{name: name for name in BUNDLE_SOURCES if name.startswith("scripts/conformance/")},
+        "scripts/tests/test_conformance.py": "scripts/tests/test_conformance.py",
+        "templates/AGENT_GOVERNANCE_TEMPLATE.md": "docs/governance/AGENT_GOVERNANCE.md",
+        "scripts/framework_config.py": "scripts/framework_config.py",
+        "scripts/scaffold_framework.py": "scripts/scaffold_framework.py",
+        "scripts/framework_doctor.py": "scripts/framework_doctor.py",
+        "scripts/check_pr_readiness.py": "scripts/check_pr_readiness.py",
+        "scripts/tests/test_agentic_org_framework.py": "scripts/tests/test_agentic_org_framework.py",
+    }
+    if config.profile == "lightweight":
+        mapping["templates/LIGHTWEIGHT_MISSION_TEMPLATE.md"] = (
+            "docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md"
+        )
+    elif config.lease_required:
+        mapping.update(
+            {
+                "templates/MISSION_PACKET_TEMPLATE.md": "docs/coordination/MISSION_PACKET_TEMPLATE.md",
+                "templates/SHAREABLE_AGENT_ORG_AND_COMMUNICATION_BUS.md": "docs/coordination/SHAREABLE_AGENT_ORG_AND_COMMUNICATION_BUS.md",
+            }
+        )
+    else:
+        mapping.update(
+            {
+                "templates/SINGLE_HUMAN_MISSION_TEMPLATE.md": "docs/coordination/MISSION_PACKET_TEMPLATE.md",
+                "templates/SHAREABLE_AGENT_ORG_AND_COMMUNICATION_BUS.md": "docs/coordination/SHAREABLE_AGENT_ORG_AND_COMMUNICATION_BUS.md",
+            }
+        )
+    if config.multi_human_mode:
+        mapping[".github/pull_request_template.md"] = ".github/pull_request_template.md"
+    elif config.small_team_mode:
+        mapping["templates/SMALL_TEAM_PULL_REQUEST_TEMPLATE.md"] = (
+            ".github/pull_request_template.md"
+        )
+    else:
+        mapping["templates/SINGLE_HUMAN_PULL_REQUEST_TEMPLATE.md"] = (
+            ".github/pull_request_template.md"
+        )
+    if config.multi_human_mode:
+        mapping["templates/GIT_WORK_REGISTRY.md"] = "docs/coordination/GIT_WORK_REGISTRY.md"
+    if config.governed_mode:
+        mapping.update(
+            {
+                "templates/GIT_OPERATIONS_COVENANT.md": "docs/coordination/GIT_OPERATIONS_COVENANT.md",
+                ".github/workflows/git-governance.yml": ".github/workflows/git-governance.yml",
+                "scripts/check_git_governance.py": "scripts/check_git_governance.py",
+                "scripts/create_feature_worktree.py": "scripts/create_feature_worktree.py",
+                "scripts/create_release_pr.py": "scripts/create_release_pr.py",
+            }
+        )
+    if config.modules.manifest_sync:
+        mapping.update(
+            {
+                "templates/github-workflows/release-pr-sync.yml": ".github/workflows/release-pr-sync.yml",
+                "templates/github-workflows/feature-pr-manifest-sync.yml": ".github/workflows/feature-pr-manifest-sync.yml",
+                "scripts/sync_pr_manifest.py": "scripts/sync_pr_manifest.py",
+            }
+        )
+    if config.modules.customer_feedback:
+        mapping.update(
+            {
+                "templates/customer-feedback/FEEDBACK_HARNESS_TEMPLATE.md": "docs/customer-feedback/FEEDBACK_HARNESS.md",
+                "templates/customer-feedback/BUILD_AGENT_INSTRUCTIONS_TEMPLATE.md": "docs/customer-feedback/BUILD_AGENT_INSTRUCTIONS.md",
+                "templates/customer-feedback/HAPPY_PATH_REGISTRY_TEMPLATE.md": "docs/customer-feedback/HAPPY_PATHS.md",
+                "templates/customer-feedback/feedback-record.md": "docs/customer-feedback/templates/feedback-record.md",
+                "templates/customer-feedback/happy-path.md": "docs/customer-feedback/templates/happy-path.md",
+                "templates/customer-feedback/weekly-review.md": "docs/customer-feedback/templates/weekly-review.md",
+                "scripts/customer_feedback_harness.py": "scripts/customer_feedback_harness.py",
+                "scripts/build_weekly_feedback_review.py": "scripts/build_weekly_feedback_review.py",
+            }
+        )
+    if config.modules.ai_output_discipline:
+        mapping["templates/AI_OUTPUT_DISCIPLINE_TEMPLATE.md"] = "docs/design/AI_OUTPUT_DISCIPLINE.md"
+    return mapping
+
+
+def desired_files(source: Path, config: FrameworkConfig) -> dict[str, bytes]:
+    mapping = _file_mapping(config)
+
+    review_config = json.loads((source / "examples/operations/review-config.json").read_text())
+    review_config.update(enabled=False, owner=config.leadership.principal, sources=[])
+    result: dict[str, bytes] = {
+        "docs/operations/records.json": (json.dumps({"schema_version": 1, "current_mission": None, "versions": {}, "records": []}, indent=2) + "\n").encode(),
+        "docs/operations/review-config.json": (json.dumps(review_config, indent=2) + "\n").encode(),
+        "docs/operations/CURRENT_CONTEXT.md": (
+            "# Current operating context\n\nStatus: draft; no mission authorized.\n\n"
+            "- Strategy: `docs/strategy/STRATEGY.md`\n"
+            "- Current mission: unassigned; owner must link the authorized mission.\n"
+            "- Unresolved decisions: strategy approval, mission owner, allocation, and evidence gates.\n"
+            "- Review: `python3 scripts/operating_review.py --records docs/operations/records.json --config docs/operations/review-config.json` after operational records are configured.\n\n"
+            "Owner-maintained index: update links and decisions at each handoff; summaries do not grant authority.\n"
+        ).encode(),
+        "AGENTS.md": _agent_guidance(config).encode(),
+        "docs/coordination/AGENT_STARTUP.md": _startup(config).encode(),
+        "docs/CONTROL_MATRIX.md": _control_matrix(source, config).encode(),
+    }
+    for relative in BUNDLE_SOURCES:
+        result[f"{BUNDLE_DIR}/{relative}"] = (source / relative).read_bytes()
+    for source_name, destination in mapping.items():
+        raw = (source / source_name).read_text(encoding="utf-8")
+        replace_branches = Path(destination).suffix in {".md", ".yml", ".yaml"}
+        rendered = (
+            raw
+            if Path(destination).suffix == ".py" or destination == "FRAMEWORK.md"
+            else _render(raw, config, replace_branches=replace_branches)
+        )
+        result[destination] = rendered.encode()
+    return result
+
+
+def canonical_bootstrap_hashes(source: Path, config: FrameworkConfig) -> dict[str, str]:
+    """Hashes accepted only for first-run files copied verbatim from this template."""
+
+    result = {
+        destination: _hash((source / source_name).read_bytes())
+        for source_name, destination in _file_mapping(config).items()
+    }
+    result["AGENTS.md"] = _hash((source / "AGENTS.md").read_bytes())
+    # GitHub templates contain the multi-human PR file before mode selection.
+    result[".github/pull_request_template.md"] = _hash((source / ".github/pull_request_template.md").read_bytes())
+    for relative in (".github/workflows/git-governance.yml", ".github/workflows/template-quality.yml"):
+        result[relative] = _hash((source / relative).read_bytes())
+    return result
+
+
+def _read_manifest(target: Path) -> tuple[dict[str, str], set[str]]:
+    path = target / MANIFEST_NAME
+    if not path.exists():
+        return {}, set()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        files = raw["files"]
+        preserved = raw.get("preserved", [])
+        if (
+            raw.get("schema_version") != 1
+            or not isinstance(files, dict)
+            or not isinstance(preserved, list)
+            or not all(isinstance(item, str) and item for item in preserved)
+        ):
+            raise ValueError
+        return (
+            {str(key): str(value) for key, value in files.items()},
+            set(preserved),
+        )
+    except (OSError, json.JSONDecodeError, KeyError, ValueError, TypeError) as exc:
+        raise FrameworkConfigError(f"invalid {MANIFEST_NAME}; repair or remove it before applying") from exc
+
+
+def plan_changes(
+    target: Path,
+    desired: dict[str, bytes],
+    *,
+    bootstrap_hashes: dict[str, str] | None = None,
+    preserve_existing: set[str] | None = None,
+) -> tuple[list[PlannedChange], dict[str, str]]:
+    owned, recorded_preserved = _read_manifest(target)
+    bootstrap_hashes = bootstrap_hashes or {}
+    preserve_existing = set(preserve_existing or ()) | recorded_preserved
+    changes: list[PlannedChange] = []
+    for relative, content in sorted(desired.items()):
+        path = target / relative
+        if not path.exists():
+            changes.append(PlannedChange("create", relative, content))
+        elif relative in preserve_existing or relative in SEED_ONCE:
+            changes.append(PlannedChange("preserve", relative))
+        else:
+            current = path.read_bytes()
+            if current == content:
+                changes.append(PlannedChange("unchanged", relative))
+            elif owned.get(relative) == _hash(current) or (
+                not owned and bootstrap_hashes.get(relative) == _hash(current)
+            ):
+                changes.append(PlannedChange("update", relative, content))
+            else:
+                changes.append(PlannedChange("conflict", relative))
+    # Only exact source-template workflows may be removed on first adoption.
+    removable = dict(owned)
+    if not (target / MANIFEST_NAME).exists():
+        removable.update({p: h for p, h in bootstrap_hashes.items() if p.startswith(".github/workflows/")})
+    for relative, old_hash in sorted(removable.items()):
+        if relative in desired or relative in SEED_ONCE or relative in preserve_existing:
+            continue
+        path = target / relative
+        if not path.exists():
+            continue
+        action = "remove" if _hash(path.read_bytes()) == old_hash else "conflict"
+        changes.append(PlannedChange(action, relative))
+    preserved = {change.path for change in changes if change.action == "preserve"}
+    return changes, {
+        relative: _hash(content)
+        for relative, content in desired.items()
+        if relative not in preserved and relative not in SEED_ONCE
+    }
+
+
+def apply_changes(target: Path, changes: list[PlannedChange], hashes: dict[str, str]) -> None:
+    conflicts = [change.path for change in changes if change.action == "conflict"]
+    if conflicts:
+        raise FrameworkConfigError(
+            "refusing to overwrite locally edited file(s): " + ", ".join(conflicts)
+        )
+    for change in changes:
+        path = target / change.path
+        if change.action in {"create", "update"}:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(change.content or b"")
+        elif change.action == "remove":
+            path.unlink()
+    preserved = sorted(change.path for change in changes if change.action == "preserve")
+    manifest = {
+        "schema_version": 1,
+        "files": dict(sorted(hashes.items())),
+        "preserved": preserved,
+        "seed_once": sorted(SEED_ONCE),
+        "source": {"specification": "FRAMEWORK.md", "sha256": hashes.get("FRAMEWORK.md")},
+    }
+    (target / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", type=Path, default=Path.cwd())
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--apply", action="store_true", help="Write the displayed changes")
+    parser.add_argument(
+        "--preserve-existing",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="Keep an existing required file human-owned; repeat for multiple paths",
+    )
+    args = parser.parse_args()
+    target = args.target.expanduser().resolve()
+    source = Path(__file__).resolve().parent.parent
+    bundled_source = source / BUNDLE_DIR
+    if bundled_source.is_dir():
+        source = bundled_source
+    try:
+        config = load_framework_config(repo=target, path=args.config, required=True)
+        desired = desired_files(source, config)
+        changes, hashes = plan_changes(
+            target,
+            desired,
+            bootstrap_hashes=canonical_bootstrap_hashes(source, config),
+            preserve_existing=set(args.preserve_existing),
+        )
+        for change in changes:
+            print(f"{change.action.upper():9} {change.path}")
+        if args.apply:
+            apply_changes(target, changes, hashes)
+            print(f"APPLIED: {sum(c.action in {'create', 'update', 'remove'} for c in changes)} change(s)")
+        else:
+            print("DRY RUN: rerun with --apply to write these changes")
+    except (FrameworkConfigError, OSError) as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
+
+
+if __name__ == "__main__":
+    main()

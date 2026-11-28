@@ -1,0 +1,61 @@
+# {Your Product} Lightweight Mission
+
+Use this packet for bounded work with one accountable operator. Move to the
+full `templates/MISSION_PACKET_TEMPLATE.md` when the work needs coordinated
+writers, broader organizational roles, or a more detailed production gate.
+
+**For a client proposal:** What has the recipient already decided, and what decision should this document enable next? Use their original request and the “Proposal assignments” guidance in `FRAMEWORK.md` §III.5 to frame the offer and choose its length.
+
+## Outcome and non-goals
+
+- **Strategy reference and version:**
+- **Objective and assumption to test:**
+- **Required outcome:**
+- **Priority rationale:** Why now; method or judgment; evidence and uncertainty; alternatives deferred; revisit condition. Two sentences may suffice; see `FRAMEWORK.md` §II.8. No scored table required.
+- **Non-goals:**
+
+## Decision rehearsal (optional)
+
+When a simulation could change the decision, name the owner, compare current practice with an alternative on the same case, and choose a measure before the run. Record the result, its assumptions, and the next live check. See `FRAMEWORK.md` §II.9.
+
+## Human authority
+
+- **Accountable human:**
+- **Decisions retained by that human:**
+
+## Budget and stop limits
+
+- **Funded execution phase:** For example, discovery, definition, design, implementation, verification, staging, or pilot
+- **Maximum allocation:**
+- **Maximum elapsed time:**
+- **Maximum attempts on one blocker:** Two
+- **90% rule:** Stop substantive work; only explicitly authorized verification may continue
+
+## Product lifecycle
+
+- **Lifecycle stage:** Discover / Define / Design / Build / Launch / Iterate
+- **Phase lead:**
+- **Exit evidence and acceptance criteria:**
+- **Next owner:**
+
+One person may hold several roles and receive their own handoff. Phase
+leadership follows `FRAMEWORK.md` §III.12; required independent review still
+applies. The lifecycle stage is distinct from the funded execution phase:
+advancing a stage does not authorize more spending or waive a gate.
+
+## Evidence and acceptance
+
+- **Required evidence:**
+- **Acceptance owner:**
+
+## Risk and gates
+
+- **Risk tier:** Low / medium / high / prohibited
+- **Required human, Assurance, privacy, security, or release gates:**
+
+## Handoff or stop condition
+
+- **Handoff recipient and format:**
+- **Handoff record, when reached:** Evidence links, receiving owner's acceptance, and unresolved risks
+- **Completion condition:**
+- **Stop/escalation condition:**
