@@ -122,6 +122,8 @@ function setupImport(form) {
       inputs.forEach(input => { input.disabled = false; });
     }
   });
+  inputs.forEach(input => { input.disabled = false; });
+  button.disabled = false;
 }
 
 async function post(path, payload) {

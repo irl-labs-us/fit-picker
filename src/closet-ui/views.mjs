@@ -16,8 +16,8 @@ function shell(title, back, content) {
 
 function photoPicker(csrf, personalPhotos) {
   const options = personalPhotos ? `<div class="photo-options">
-    <label class="file-label">Take a photo<input id="camera" type="file" accept="image/*" capture="environment"></label>
-    <label class="file-label">Choose a photo<input id="choose-photo" type="file" accept="image/*"></label>
+    <label class="file-label">Take a photo<input id="camera" disabled type="file" accept="image/*" capture="environment"></label>
+    <label class="file-label">Choose a photo<input id="choose-photo" disabled type="file" accept="image/*"></label>
     <button type="button" class="text-button" id="use-sample">Use sample photo</button>
     </div>` : '';
   return `<section class="import-panel" aria-labelledby="photo-title">
@@ -28,7 +28,7 @@ function photoPicker(csrf, personalPhotos) {
     <form id="photo-import">${hidden('csrf', csrf)}${hidden('request_id', randomUUID())}
       <p id="photo-purpose">Fits on Railway will identify pieces in the sample photo. Your review is saved privately in Supabase.</p>
       <label class="check consent"><input type="checkbox" id="photo-consent" required>Allow this photo to be processed</label>
-      <button class="primary" id="identify" type="submit">Identify clothes</button>
+      <button class="primary" id="identify" disabled type="submit">Identify clothes</button>
       <p id="photo-status" role="status" aria-live="polite" hidden></p>
     </form><noscript>Enable JavaScript to identify clothes in a photo. You can also add pieces by name.</noscript></div></div></section>`;
 }
