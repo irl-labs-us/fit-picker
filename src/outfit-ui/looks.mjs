@@ -93,6 +93,12 @@ let currentRequest;
 let lastPlan;
 let lastWeather;
 let repeat;
+export function resetOutfitChoice() {
+  currentRequest?.abort();
+  lastPlan = null;
+  lastWeather = null;
+  repeat = null;
+}
 document.addEventListener('wear-diary-changed', () => {
   repeat = null;
   if (lastPlan && !document.getElementById('review').hidden) renderLooks(lastPlan,lastWeather);
@@ -102,7 +108,6 @@ export async function renderLooks(plan, weatherAdvice) {
   currentRequest?.abort();
   const controller = new AbortController();
   currentRequest = controller;
-  if (lastPlan !== plan) repeat = null;
   lastPlan = plan;
   lastWeather = weatherAdvice;
   const host = document.getElementById('looks');
