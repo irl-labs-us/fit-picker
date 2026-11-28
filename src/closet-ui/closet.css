@@ -92,3 +92,7 @@
 #piece-mic[aria-pressed=true] { background: var(--wine); color: white; }
 #piece-voice-status { margin: 0; }
 #piece-voice [hidden] { display: none; }
+
+.row-mic { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.row-mic[aria-pressed=true] { background: var(--wine); color: white; }
+.row-voice-status:not(:empty) { display: block; margin-top: 4px; }

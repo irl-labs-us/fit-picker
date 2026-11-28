@@ -42,7 +42,7 @@ function photoPicker(csrf, personalPhotos) {
 
 function pendingCard(draft, csrf) {
   const id = idPart(draft.id);
-  return `<article class="draft"><img class="draft-preview" src="/closet/image/original/${id}" alt="" loading="lazy">
+  return `<article class="draft" data-pending="${id}"><img class="draft-preview" src="/closet/image/original/${id}" alt="" loading="lazy">
     <div><a href="/closet/review/${id}">Continue review</a>
     <p>${draft.keep_original ? 'Original kept' : 'Expires '+esc(date(draft.expires_at))}</p></div>
     <details class="compact"><summary>Manage</summary>
@@ -59,11 +59,11 @@ function savedItem(item, csrf) {
     </details></article>`;
 }
 
-export function closetPage({ items = [], drafts = [], csrf, message = '', personalPhotos = false }) {
+export function closetPage({ account, items = [], drafts = [], csrf, message = '', personalPhotos = false }) {
   const pending = drafts.filter(draft => draft.state !== 'confirmed');
   const retained = drafts.filter(draft => draft.state === 'confirmed' && draft.keep_original);
   return shell('My closet', '<a href="/profile">Your profile</a>', `
-    <h1>My closet</h1>${message ? `<p role="status">${esc(message)}</p>` : ''}
+    <h1 data-closet-account="${esc(account)}">My closet</h1>${message ? `<p role="status">${esc(message)}</p>` : ''}
     <form method="post" action="/closet/add" class="quick-add">${hidden('csrf', csrf)}${hidden('request_id', randomUUID())}
     <label for="piece-name">Add a piece by name</label><div class="add-row"><input id="piece-name" name="name" maxlength="100" placeholder="e.g. Black linen trousers" required><button class="secondary">Add piece</button></div></form>
     ${pending.length ? `<section><h2>Unfinished reviews</h2>${pending.map(draft=>pendingCard(draft,csrf)).join('')}</section>` : ''}
@@ -82,7 +82,7 @@ function markers(candidates) {
   return boxes ? `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" class="photo-markers" aria-label="Numbered garment suggestions">${boxes}</svg>` : '';
 }
 
-export function reviewPage({ draft, candidates = [], csrf, message = '' }) {
+export function reviewPage({ account, draft, candidates = [], csrf, message = '' }) {
   const id = idPart(draft.id);
   const names = candidates[0]?.descriptionNames || [];
   return shell('Review pieces', '<a href="/closet">My closet</a>', `
@@ -94,12 +94,12 @@ export function reviewPage({ draft, candidates = [], csrf, message = '' }) {
       <button class="secondary" id="piece-mic" type="button" aria-pressed="false" aria-describedby="piece-voice-help" disabled hidden>${micIcon}<span>Describe piece</span></button>
       <small id="piece-voice-help" hidden>Dictation uses your browser’s speech service.</small><p id="piece-voice-status" role="status"></p></figcaption>` : ''}</figure>
     <p class="expiry">${draft.keep_original ? 'You chose to keep this original.' : 'This unfinished photo expires '+esc(date(draft.expires_at))+'.'}</p>
-    ${candidates.length ? `<form id="review" method="post" action="/closet/review/${id}">${hidden('csrf',csrf)}
-    <div class="candidate-list">${candidates.map(candidate=>`<article id="piece-${candidate.index}" class="candidate">
+    ${candidates.length ? `<form id="review" data-account="${esc(account)}" data-draft="${id}" method="post" action="/closet/review/${id}">${hidden('csrf',csrf)}
+    <p id="autosave-status" role="status"></p><small>Dictate a piece name with your browser’s speech service.</small><div class="candidate-list">${candidates.map(candidate=>`<article id="piece-${candidate.index}" class="candidate">
     <img class="crop" src="/closet/image/candidate/${id}/${candidate.index}" alt="Crop of piece ${candidate.index+1}">
     <div><label class="check select-piece"><input name="keep_${candidate.index}" type="checkbox" value="1">Save piece ${candidate.index+1}</label>
     ${candidate.fromDescription ? '<small>Matched to your description</small>' : candidate.uncertain ? '<small>Suggested from a partial view</small>' : ''}
-    <label class="name-label">Piece name<input name="name_${candidate.index}" ${names.length ? 'list="described-pieces"' : ''} maxlength="100" value="${esc(candidate.name)}"></label>${candidate.alternatives?.length ? `<div class="type-options">${candidate.alternatives.map(name=>`<button type="button" class="text-button" data-name-field="name_${candidate.index}">${esc(name)}</button>`).join('')}</div>` : ''}</div></article>`).join('')}</div>
+    <label class="name-label">Piece name<input name="name_${candidate.index}" ${names.length ? 'list="described-pieces"' : ''} maxlength="100" value="${esc(candidate.name)}"></label><button class="secondary row-mic" type="button" aria-pressed="false" data-field="name_${candidate.index}" disabled>${micIcon}<span>Dictate name</span></button><small class="row-voice-status" role="status"></small>${candidate.alternatives?.length ? `<div class="type-options">${candidate.alternatives.map(name=>`<button type="button" class="text-button" data-name-field="name_${candidate.index}">${esc(name)}</button>`).join('')}</div>` : ''}</div></article>`).join('')}</div>
     <div class="finalize"><label class="check"><input type="checkbox" name="keep_original" value="1" ${draft.keep_original?'checked':''}>Keep original photo</label>
     <p>Once your pieces are saved, Fits deletes the original unless you keep it. Each saved piece keeps its own crop.</p>
     <button class="primary" type="submit">Save selected pieces</button><p role="status" id="selection-status" hidden></p></div></form>` : '<p>No pieces were identified. You can add any missed pieces by name in My closet.</p>'}

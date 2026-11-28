@@ -2,21 +2,47 @@ import { setupMicrophone } from './microphone.mjs';
 import { listPieces } from './description.mjs';
 
 const photoForm = document.querySelector('#photo-import');
-if (photoForm) setupImport(photoForm);
+if (photoForm) {
+  setupImport(photoForm);
+  const prefix = 'fits-review:' + document.querySelector('[data-closet-account]').dataset.closetAccount + ':';
+  const pending = new Set(Array.from(document.querySelectorAll('[data-pending]'), card => card.dataset.pending));
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(prefix) && !pending.has(key.slice(prefix.length).split(':')[0])) localStorage.removeItem(key);
+    }
+  } catch { /* Browser storage can be unavailable. */ }
+}
 const review = document.querySelector('#review');
 if (review) setupReview(review);
 
 function setupPieceVoice(form) {
   const markers = document.querySelector('.photo-markers');
-  if (!markers) return;
+
   const button = document.querySelector('#piece-mic');
   const status = document.querySelector('#piece-voice-status');
   const target = document.querySelector('#piece-target');
   const save = form.querySelector('button[type="submit"]');
   let field, marker;
-  const cancel = setupMicrophone({
-    button, status, getTarget: () => field, replaceName: true,
-    onListening(value) { save.disabled = value; }
+  let stopActive;
+  function connect(options) {
+    const cancel = setupMicrophone({
+      ...options, replaceName: true,
+      onListening(value) {
+        stopActive = value ? cancel : undefined;
+        save.disabled = value;
+      }
+    });
+    options.button.addEventListener('click', () => {
+      if (stopActive && stopActive !== cancel) stopActive();
+    }, true);
+    return cancel;
+  }
+  for (const mic of form.querySelectorAll('.row-mic')) {
+    connect({button: mic, description: form.elements.namedItem(mic.dataset.field), status: mic.nextElementSibling});
+  }
+  if (!markers) return;
+  connect({
+    button, status, getTarget: () => field
   });
   const availability = status.textContent;
   document.querySelector('#piece-voice').hidden = false;
@@ -28,7 +54,7 @@ function setupPieceVoice(form) {
     if (!next) return;
     event.preventDefault();
     if (next === marker) return;
-    cancel();
+    stopActive?.();
     marker?.removeAttribute('aria-current');
     field?.removeEventListener('input', updateTarget);
     marker = next;
@@ -43,7 +69,40 @@ function setupPieceVoice(form) {
   });
 }
 
+function autosaveReview(form) {
+  const prefix = 'fits-review:' + form.dataset.account + ':' + form.dataset.draft + ':';
+  const status = document.querySelector('#autosave-status');
+  const fields = Array.from(form.querySelectorAll('input[name^="name_"],input[name^="keep_"]'));
+  const unavailable = 'Autosave is unavailable in this browser. Save selected pieces before leaving.';
+  function restore() {
+    try {
+      let restored = false;
+      for (const field of fields) {
+        const saved = localStorage.getItem(prefix + field.name);
+        if (saved === null) continue;
+        if (field.type === 'checkbox') field.checked = saved === 'true';
+        else field.value = saved;
+        restored = true;
+      }
+      status.textContent = restored ? 'Review restored on this device.' : 'Your edits autosave in this browser as you review.';
+    } catch { status.textContent = unavailable; }
+  }
+  restore();
+  window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
+  function record(event) {
+    const field = event.target;
+    if (!fields.includes(field)) return;
+    try {
+      localStorage.setItem(prefix + field.name, field.type === 'checkbox' ? String(field.checked) : field.value);
+      status.textContent = 'Review saved on this device.';
+    } catch { status.textContent = unavailable; }
+  }
+  form.addEventListener('input', record);
+  form.addEventListener('change', record);
+}
+
 function setupReview(form) {
+  autosaveReview(form);
   setupPieceVoice(form);
   const status = document.getElementById('selection-status');
   const selected = () => form.querySelectorAll('input[name^="keep_"]:checked:not([name="keep_original"])');

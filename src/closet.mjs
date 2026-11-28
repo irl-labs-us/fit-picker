@@ -42,14 +42,14 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
         list(items, 'select=id,name,has_image,created_at'),
         list(drafts, 'select=id,state,expires_at,keep_original,created_at&or=(state.eq.pending,keep_original.eq.true)')
       ]);
-      return html(closetPage({ items: inventory.map(i => ({ ...i, image_path: i.has_image ? '/closet/image/item/' + i.id : null })),
+      return html(closetPage({ account: user.uid, items: inventory.map(i => ({ ...i, image_path: i.has_image ? '/closet/image/item/' + i.id : null })),
         drafts: imports, csrf: user.csrf, personalPhotos: true, message: '' }));
     }
     if (action === 'review' && uuid.test(id) && !part) {
       const draft = await lookup(drafts, id, 'id,state,expires_at,keep_original,created_at,candidates');
       if (!draft) return missing();
       if (draft.state === 'confirmed') return redirect('/closet');
-      return html(reviewPage({ draft, csrf: user.csrf, candidates: draft.candidates.map((c, index) =>
+      return html(reviewPage({ account: user.uid, draft, csrf: user.csrf, candidates: draft.candidates.map((c, index) =>
         ({ ...c, image: undefined, index, image_path: '/closet/image/candidate/' + id + '/' + index })) }));
     }
     if (action === 'image' && uuid.test(part) && ['item','original','candidate'].includes(id)) {
