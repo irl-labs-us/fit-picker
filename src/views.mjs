@@ -7,7 +7,7 @@ function choices(title,name,options,value){
  return `<fieldset><legend>${title}</legend><div class="choices">${['',...options].map(v=>`<label><input type="radio" name="${name}" value="${esc(v)}" ${(value||'')===v?'checked':''}><span>${esc(v||'No preference')}</span></label>`).join('')}</div></fieldset>`;
 }
 export function login(error='', destination='/profile'){
-  return page('Sign in', `<h1>Sign in</h1><form method="post" action="${destination === '/closet' ? '/login?next=closet' : '/login'}"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label>${error ? `<p role="alert">${esc(error)}</p>` : ''}<button class="primary">Sign in</button></form>`);
+  return page('Sign in', `<h1>Sign in</h1><form method="post" action="${destination === '/closet/outfits' ? '/login?next=outfits' : destination === '/closet' ? '/login?next=closet' : '/login'}"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label>${error ? `<p role="alert">${esc(error)}</p>` : ''}<button class="primary">Sign in</button></form>`);
 }
 export function profile(s,row,message='',error=false,cityError=false){
  const d=JSON.parse(row.data);

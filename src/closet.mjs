@@ -5,12 +5,15 @@ import { unpackPhoto } from './closet-ui/detect.mjs';
 import { identifyPhoto, sampleImport } from './closet-ui/sample.mjs';
 
 const assetTypes = { 'microphone.mjs': 'text/javascript', 'description.mjs': 'text/javascript', 'closet.css': 'text/css', 'import.js': 'text/javascript', 'sample.jpg': 'image/jpeg' };
+const outfitFiles = { 'plan.js': 'text/javascript', 'looks.mjs': 'text/javascript', 'select.mjs': 'text/javascript', 'outfits.css': 'text/css' };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const items = '/rest/v1/fits_closet_items';
 const drafts = '/rest/v1/fits_closet_imports';
 
 export async function closetRoute({ req, path, user, origin, api, formFields, reply, html, redirect }) {
   const [, , action, id, part, extra] = path.split('/');
+  if (!user && path === '/closet/outfits/items') return reply(401, 'Sign in again.');
+  if (!user && path === '/closet/outfits') return redirect('/login?next=outfits');
   if (!user) return req.method === 'GET' ? redirect('/login?next=closet') : reply(401, 'Sign in again.');
   if (req.method === 'GET' && action === 'assets' && !part && Object.hasOwn(assetTypes, id)) {
     return reply(200, readFileSync(new URL('./closet-ui/' + id, import.meta.url)), assetTypes[id]);
@@ -37,6 +40,16 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
     (await request(table, 'GET', rowFilter(value) + '&select=' + columns))[0];
 
   if (req.method === 'GET') {
+    if (path === '/closet/outfits') {
+      return html(readFileSync(new URL('./outfit-ui/index.html', import.meta.url), 'utf8'));
+    }
+    if (path === '/closet/outfits/items') {
+      const inventory = await list(items, 'select=id,name,has_image');
+      return reply(200, JSON.stringify(inventory), 'application/json');
+    }
+    if (action === 'outfits' && !part && Object.hasOwn(outfitFiles, id)) {
+      return reply(200, readFileSync(new URL('./outfit-ui/' + id, import.meta.url)), outfitFiles[id]);
+    }
     if (path === '/closet') {
       const [inventory, imports] = await Promise.all([
         list(items, 'select=id,name,has_image,created_at'),

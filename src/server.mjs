@@ -64,7 +64,8 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'GET' && path === '/style.css') return reply(200, css, 'text/css');
     if (req.method === 'GET' && path === '/') return redirect(user ? '/profile' : '/login');
-    const afterLogin = url.searchParams.get('next') === 'closet' ? '/closet' : '/profile';
+    const destinations = new Map([['closet', '/closet'], ['outfits', '/closet/outfits']]);
+    const afterLogin = destinations.get(url.searchParams.get('next')) || '/profile';
     if (req.method === 'GET' && path === '/login') return user ? redirect(afterLogin) : html(login('', afterLogin));
     if (!['/login', '/profile', '/logout'].includes(path)) return reply(404, 'Page unavailable.');
     if (req.method !== 'GET' && req.method !== 'POST') return reply(405, 'Method unavailable.');
