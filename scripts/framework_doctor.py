@@ -150,6 +150,16 @@ def diagnose(root: Path, config: FrameworkConfig) -> tuple[list[str], list[str]]
         ".github/workflows/release-pr-sync.yml",
         ".github/workflows/feature-pr-manifest-sync.yml",
     }
+    # Fits retains the upstream checker in single-human mode. Validate the
+    # active policy against the tracked bundle on every installed-project check.
+    bundle = root / ".agentic-org-scaffold"
+    if not config.governed_mode and config.repository.slug == "irl-labs-us/fit-picker" and bundle.is_dir():
+        covenant = ".github/workflows/git-governance.yml"
+        for relative in (covenant, "scripts/check_git_governance.py", "scripts/framework_config.py"):
+            active, reference = root / relative, bundle / relative
+            if not active.is_file() or not reference.is_file() or active.read_bytes() != reference.read_bytes():
+                errors.append(f"missing or changed trusted Fits governance file: {relative}")
+        optional_workflows.remove(covenant)
     if not config.governed_mode:
         for relative in sorted(optional_workflows):
             if (root / relative).exists():

@@ -62,8 +62,6 @@
     ".agentic-org-scaffold/templates/github-workflows/operating-evidence.yml": "0381fd2ccae2695ce10b33787e05be07ad309f0ef3dd9526e48d9623d7d704e6",
     ".agentic-org-scaffold/templates/github-workflows/operating-review.yml": "5a896178af9f8861ff221b7096c8c3cd6deb45fa567023bbb1e139b9cdb62eb1",
     ".agentic-org-scaffold/templates/github-workflows/release-pr-sync.yml": "ba923e0e26f2186ccf31548295d3a84e2dd8e95ec4de4589e945ad128c08ec85",
-    ".github/pull_request_template.md": "6b35db07ac1fb719cbca7b870eb09f0cc850fc87df8bd03c6c19d2c65e62c301",
-    "AGENTS.md": "1fcc14c83026d5c13ad92c92ac8c182ebd19171e0342be82c9ac514df67e3341",
     "ASSESS.md": "38e31d615cfcfd373a52dfa8b2443b40b93255298088113a829788ead013b620",
     "FRAMEWORK.md": "aa4ebcdd41f7a9610420dc75ab027a60b104a44bdf1827dd483af0c9c7be0bb5",
     "MIGRATIONS.md": "cb4f142c9fd3a57d59c35b92d2578b0d58cfd2ac77494a46bc0841103852d9ca",
@@ -92,7 +90,6 @@
     "scripts/conformance/reference_adapter.py": "d5813402a665b0bb4f9ddd32400edbaf8d66bcbeeb8d1142154459a43c70e3d1",
     "scripts/customer_feedback_harness.py": "db43c3bc70443d65522e9ea00548c33035398ee2c14d2bf3533b93694942c2f0",
     "scripts/framework_config.py": "c4e69406d19410b43255ffeed69d10a40643f9469a2fdf6c237c0a606556cd75",
-    "scripts/framework_doctor.py": "82a154f870738f4eb00726b29f131691a54fc5f59e0debe75f48d66f54c0bbcd",
     "scripts/operating_records.py": "8996658a6ae495b87f12fa2e5fe4a3ec85e98847ec3f6941403108b54589576a",
     "scripts/operating_review.py": "5a9f49c72ba99dbd6a105baee3b7cab6daa866ca29bf0d6ea891195c6d5146af",
     "scripts/run_evaluations.py": "372ba20aba1ce38253629bf3ab34273192b95b6d9d1287af8bb6c88455db9f91",
@@ -107,13 +104,16 @@
     "templates/github-workflows/operating-review.yml": "5a896178af9f8861ff221b7096c8c3cd6deb45fa567023bbb1e139b9cdb62eb1"
   },
   "preserved": [
+    ".github/pull_request_template.md",
+    "AGENTS.md",
     "docs/customer-feedback/HAPPY_PATHS.md",
     "docs/design/AI_OUTPUT_DISCIPLINE.md",
     "docs/governance/AGENT_GOVERNANCE.md",
     "docs/operations/CURRENT_CONTEXT.md",
     "docs/operations/records.json",
     "docs/operations/review-config.json",
-    "docs/strategy/STRATEGY.md"
+    "docs/strategy/STRATEGY.md",
+    "scripts/framework_doctor.py"
   ],
   "seed_once": [
     "docs/governance/AGENT_GOVERNANCE.md",
