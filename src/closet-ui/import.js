@@ -1,0 +1,174 @@
+'use strict';
+
+const photoForm = document.querySelector('#photo-import');
+if (photoForm) setupImport(photoForm);
+const review = document.querySelector('#review');
+if (review) setupReview(review);
+
+function setupReview(form) {
+  const status = document.getElementById('selection-status');
+  const selected = () => form.querySelectorAll('input[name^="keep_"]:checked:not([name="keep_original"])');
+  form.addEventListener('change', () => { status.hidden = true; });
+  form.addEventListener('submit', event => {
+    const choices = selected();
+    if (!choices.length) {
+      event.preventDefault();
+      status.hidden = false;
+      status.textContent = 'Choose at least one piece, or discard this draft.';
+      form.querySelector('.select-piece input')?.focus();
+      return;
+    }
+    for (const choice of choices) {
+      const name = form.elements.namedItem(choice.name.replace('keep_', 'name_'));
+      if (!name.value.trim()) {
+        event.preventDefault();
+        name.setCustomValidity('Give this piece a name.');
+        name.reportValidity();
+        name.addEventListener('input', () => name.setCustomValidity(''), { once: true });
+        return;
+      }
+    }
+  });
+}
+
+function setupImport(form) {
+  const preview = document.querySelector('#source-preview');
+  const caption = document.querySelector('#source-caption');
+  const purpose = document.querySelector('#photo-purpose');
+  const button = document.querySelector('#identify');
+  const consent = document.querySelector('#photo-consent');
+  const status = document.querySelector('#photo-status');
+  const sampleUrl = preview.src;
+  const sampleDescription = preview.alt;
+  const samplePurpose = purpose.textContent;
+  const inputs = [...document.querySelectorAll('.photo-options input')];
+  const sampleButton = document.querySelector('#use-sample');
+  let source = null;
+  let revision = 0;
+
+  function notify(message) {
+    status.hidden = !message;
+    status.textContent = message;
+  }
+
+  function resetSample() {
+    revision++;
+    source = null;
+    form.elements.request_id.value = crypto.randomUUID();
+    preview.src = sampleUrl;
+    preview.alt = sampleDescription;
+    caption.textContent = 'Sample photo';
+    purpose.textContent = samplePurpose;
+    consent.checked = false;
+    inputs.forEach(input => { input.value = ''; });
+    button.disabled = false;
+    notify('');
+  }
+
+  sampleButton?.addEventListener('click', resetSample);
+  for (const input of inputs) input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    resetSample();
+    const active = revision;
+    button.disabled = true;
+    try {
+      if (file.size > 24 * 1024 * 1024) throw new Error('Choose a photo smaller than 24 MB.');
+      const canvas = await resizePhoto(file);
+      if (active !== revision) return;
+      source = canvas;
+      preview.src = canvas.toDataURL('image/jpeg', 0.8);
+      preview.alt = 'Preview of your selected photo';
+      caption.textContent = 'Your selected photo';
+      purpose.textContent = 'Fits on Railway will receive a resized copy to identify garments. The photo and suggested crops are saved privately in Supabase for your review.';
+      notify('');
+    } catch (error) {
+      if (active === revision) notify(error.message || 'Try another photo.');
+    } finally {
+      if (active === revision) button.disabled = false;
+    }
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!consent.checked || button.disabled) return;
+    button.disabled = true;
+    if (sampleButton) sampleButton.disabled = true;
+    inputs.forEach(input => { input.disabled = true; });
+    const csrf = form.elements.csrf.value;
+    const body = { csrf, request_id: form.elements.request_id.value, consent: true };
+    notify('Identifying pieces…');
+    try {
+      if (source) {
+        const rgb = encodePixels(source);
+        const { candidates } = await post('/closet/detect', { csrf, consent: true, width: source.width, height: source.height, rgb });
+        if (!candidates.length) throw new Error('No pieces found. Try a clearer photo or add the piece by name.');
+        body.original = source.toDataURL('image/jpeg', 0.8);
+        body.candidates = candidates.map(piece => ({ name: piece.name, region: piece.region, image: cropPiece(source, piece.region) }));
+      } else {
+        body.source = 'sample';
+      }
+      const result = await post('/closet/import', body);
+      if (typeof result.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(result.id)) throw new Error('Reopen My closet to find your draft.');
+      window.location.assign('/closet/review/' + result.id);
+    } catch (error) {
+      notify(error.message || 'Your photo could not be processed. Try again.');
+      button.disabled = false;
+      if (sampleButton) sampleButton.disabled = false;
+      inputs.forEach(input => { input.disabled = false; });
+    }
+  });
+}
+
+async function post(path, payload) {
+  const response = await fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (response.status === 401 || (response.redirected && new URL(response.url).pathname === '/login')) {
+    throw new Error('Your session ended. Sign in again to continue.');
+  }
+  if (!response.ok) throw new Error('Fits could not save this draft. Try again or add a piece by name.');
+  return response.json();
+}
+
+async function resizePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const ratio = Math.min(1, 960 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } catch {
+    throw new Error('This photo could not be opened. Try a JPEG or PNG.');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function encodePixels(canvas) {
+  const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  const rgb = new Uint8Array(canvas.width * canvas.height * 3);
+  for (let i = 0, j = 0; i < data.length; i += 4) {
+    rgb[j++] = data[i]; rgb[j++] = data[i + 1]; rgb[j++] = data[i + 2];
+  }
+  const chunks = [];
+  for (let i = 0; i < rgb.length; i += 8192) chunks.push(String.fromCharCode(...rgb.subarray(i, i + 8192)));
+  return btoa(chunks.join(''));
+}
+
+function cropPiece(source, [x, y, width, height]) {
+  const w = Math.max(1, Math.round(width * source.width));
+  const h = Math.max(1, Math.round(height * source.height));
+  const scale = Math.min(1, 420 / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  canvas.getContext('2d').drawImage(source, x * source.width, y * source.height, w, h, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
