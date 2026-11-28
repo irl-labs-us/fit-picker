@@ -24,8 +24,13 @@ function crop({ width, height, data }, region, maxSide = 420) {
   return jpegUrl(jpeg.encode({ width: outW, height: outH, data: rgba }, 80).data);
 }
 
-export async function identifyPhoto(photo, original, railCount) {
-  const pieces = await detectPixels(photo.width, photo.height, photo.data, railCount);
+export async function identifyPhoto(photo, original, railCount, describedCount = 0) {
+  let pieces = await detectPixels(photo.width, photo.height, photo.data, railCount);
+  if (!pieces.length && !railCount && describedCount && describedCount <= photo.width) {
+    pieces = describedCount === 1
+      ? [{ name:'Unidentified piece', uncertain:true, region:[0,0,1,1] }]
+      : await detectPixels(photo.width, photo.height, photo.data, describedCount);
+  }
   return {
     original: original ?? crop(photo, [0, 0, 1, 1], 960),
     candidates: pieces.map(piece => ({ ...piece, image: crop(photo, piece.region) })),

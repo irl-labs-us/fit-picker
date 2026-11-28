@@ -65,6 +65,10 @@ function colorName([r,g,b]) {
   return hue<300 ? 'Purple' : 'Pink';
 }
 
+export function regionColor(image, box) {
+  return colorName(garmentColor(image, box));
+}
+
 export function railSuggestions(image, limit, count) {
   // Try the central garment bodies at two heights. Choose one coherent row so
   // the same sleeve is never returned twice by overlapping scan windows.

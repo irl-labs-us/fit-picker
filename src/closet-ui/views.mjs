@@ -10,7 +10,7 @@ const date = value => new Intl.DateTimeFormat('en-US', {
 }).format(new Date(value));
 
 function shell(title, back, content) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Fits</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="${assets}closet.css"><script defer src="${assets}import.js"></script></head><body class="wardrobe"><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Fits</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="${assets}closet.css"><script type="module" src="${assets}import.js"></script></head><body class="wardrobe"><main>
     <header><a class="logo" href="/closet" aria-label="Fits closet">Fits</a>${back}</header>${content}</main></body></html>`;
 }
 
@@ -26,6 +26,10 @@ function photoPicker(csrf, personalPhotos) {
     <figure><img id="source-preview" src="${assets}sample.jpg" alt="Sample flat lay with a striped shirt, folded jeans, and a rust-colored dress" width="960" height="640"><figcaption id="source-caption">Sample photo</figcaption></figure>
     <div>${options}
     <form id="photo-import">${hidden('csrf', csrf)}${hidden('request_id', randomUUID())}
+      <label for="piece-description">Describe the pieces (optional)</label>
+      <p id="dictation-help">Tap the field and use your keyboard microphone. List pieces from left to right and say “next” between them.</p>
+      <textarea id="piece-description" rows="2" maxlength="1200" aria-describedby="dictation-help" placeholder="Cream sweater, next blue shirt, next black jeans"></textarea>
+      <ol id="description-preview" aria-label="Pieces to match" hidden></ol>
       <details id="rail-settings" hidden><summary>Clothes lined up on a rail?</summary><label>Approximate number of pieces<select id="rail-count"><option value="">Estimate automatically</option>${Array.from({length:11},(_,i)=>`<option>${i+2}</option>`).join('')}</select></label></details>
       <p id="photo-purpose">Fits on Railway will identify pieces in the sample photo. Your review is saved privately in Supabase.</p>
       <label class="check consent"><input type="checkbox" id="photo-consent" required>Allow this photo to be processed</label>
@@ -78,17 +82,19 @@ function markers(candidates) {
 
 export function reviewPage({ draft, candidates = [], csrf, message = '' }) {
   const id = idPart(draft.id);
+  const names = candidates[0]?.descriptionNames || [];
   return shell('Review pieces', '<a href="/closet">My closet</a>', `
     <h1>Review pieces</h1><p class="lede">Choose the pieces you own and correct any names before saving.</p>
     ${message ? `<p role="status">${esc(message)}</p>` : ''}
+    ${names.length ? `<p>Your list: ${names.map(esc).join(', ')}. Check each match or choose another name.</p><datalist id="described-pieces">${[...new Set(names)].map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist>` : ''}
     <figure class="review-image"><div><img src="/closet/image/original/${id}" alt="Original closet photo">${markers(candidates)}</div></figure>
     <p class="expiry">${draft.keep_original ? 'You chose to keep this original.' : 'This unfinished photo expires '+esc(date(draft.expires_at))+'.'}</p>
     ${candidates.length ? `<form id="review" method="post" action="/closet/review/${id}">${hidden('csrf',csrf)}
     <div class="candidate-list">${candidates.map(candidate=>`<article id="piece-${candidate.index}" class="candidate">
     <img class="crop" src="/closet/image/candidate/${id}/${candidate.index}" alt="Crop of piece ${candidate.index+1}">
     <div><label class="check select-piece"><input name="keep_${candidate.index}" type="checkbox" value="1">Save piece ${candidate.index+1}</label>
-    ${candidate.uncertain ? '<small>Suggested from a partial view</small>' : ''}
-    <label class="name-label">Piece name<input name="name_${candidate.index}" maxlength="100" value="${esc(candidate.name)}"></label>${candidate.alternatives?.length ? `<div class="type-options">${candidate.alternatives.map(name=>`<button type="button" class="text-button" data-name-field="name_${candidate.index}">${esc(name)}</button>`).join('')}</div>` : ''}</div></article>`).join('')}</div>
+    ${candidate.fromDescription ? '<small>Matched to your description</small>' : candidate.uncertain ? '<small>Suggested from a partial view</small>' : ''}
+    <label class="name-label">Piece name<input name="name_${candidate.index}" ${names.length ? 'list="described-pieces"' : ''} maxlength="100" value="${esc(candidate.name)}"></label>${candidate.alternatives?.length ? `<div class="type-options">${candidate.alternatives.map(name=>`<button type="button" class="text-button" data-name-field="name_${candidate.index}">${esc(name)}</button>`).join('')}</div>` : ''}</div></article>`).join('')}</div>
     <div class="finalize"><label class="check"><input type="checkbox" name="keep_original" value="1" ${draft.keep_original?'checked':''}>Keep original photo</label>
     <p>Once your pieces are saved, Fits deletes the original unless you keep it. Each saved piece keeps its own crop.</p>
     <button class="primary" type="submit">Save selected pieces</button><p role="status" id="selection-status" hidden></p></div></form>` : '<p>No pieces were identified. You can add any missed pieces by name in My closet.</p>'}

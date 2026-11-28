@@ -1,5 +1,5 @@
 import { detectGarments } from './model.mjs';
-import { railSuggestions } from './rail.mjs';
+import { railSuggestions, regionColor } from './rail.mjs';
 
 export const maxEdge = 960;
 export const maxSuggestions = 12;
@@ -50,7 +50,7 @@ export async function detectPixels(width, height, rgb, railCount) {
     if (!pieces.length) pieces.push(...boxes.slice(0,maxSuggestions).map(box=>({...box,uncertain:true})));
   }
   return pieces.sort((a, b) => a.x - b.x || a.y - b.y).map(box => ({
-    name: box.label, uncertain: !!box.uncertain, alternatives: box.alternatives,
+    name: box.label, color: regionColor(image, box), uncertain: !!box.uncertain, alternatives: box.alternatives,
     region: [box.x / width, box.y / height, box.w / width, box.h / height],
   }));
 }

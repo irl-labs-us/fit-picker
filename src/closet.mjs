@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { closetPage, reviewPage } from './closet-ui/views.mjs';
+import { matchDescription } from './closet-ui/description.mjs';
 import { unpackPhoto } from './closet-ui/detect.mjs';
 import { identifyPhoto, sampleImport } from './closet-ui/sample.mjs';
 
-const assetTypes = { 'closet.css': 'text/css', 'import.js': 'text/javascript', 'sample.jpg': 'image/jpeg' };
+const assetTypes = { 'description.mjs': 'text/javascript', 'closet.css': 'text/css', 'import.js': 'text/javascript', 'sample.jpg': 'image/jpeg' };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const items = '/rest/v1/fits_closet_items';
 const drafts = '/rest/v1/fits_closet_imports';
@@ -72,15 +73,17 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
     let bytes = 0;
     for await (const chunk of req) {
       bytes += chunk.length;
-      if (bytes > (personal ? 960 * 960 * 4 + 4096 : 4096)) return reply(413, 'Photo too large.');
+      if (bytes > (personal ? 960 * 960 * 4 + 8192 : 8192)) return reply(413, 'Photo too large.');
       chunks.push(chunk);
     }
     let body;
     try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { return invalid('Invalid selection.'); }
     if (body?.csrf !== user.csrf) return reply(403, 'Reopen your closet.');
     if (!uuid.test(body.request_id) || body.consent !== true) return invalid('Confirm the photo before identifying clothes.');
+    const names = body.names === undefined ? [] : body.names;
+    if (!Array.isArray(names) || names.length > 12 || names.some(name=>typeof name !== 'string' || !name.trim() || [...name].length > 100)) return invalid('Describe up to 12 pieces with short names.');
     if (!personal && ((body.source !== 'sample' && body.sample !== 'everyday') ||
-        Object.keys(body).some(k => !['source','sample','request_id','csrf','consent','keep_original'].includes(k))))
+        Object.keys(body).some(k => !['source','sample','request_id','csrf','consent','keep_original','names'].includes(k))))
       return invalid('Choose the built-in sample.');
     const existing = await lookup(drafts, body.request_id, 'id');
     if (!existing) {
@@ -89,8 +92,9 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
         if (body.railCount !== undefined && (!Number.isInteger(body.railCount) || body.railCount < 2 || body.railCount > 12 || body.width < body.railCount)) return invalid('Choose a count from 2 to 12.');
         try { photo = unpackPhoto(body); } catch { return invalid('Unsupported photo. Please choose another image.'); }
       }
-      const { original, candidates } = personal ? await identifyPhoto(photo, undefined, body.railCount) : await sampleImport();
+      const { original, candidates } = personal ? await identifyPhoto(photo, undefined, body.railCount, names.length) : await sampleImport();
       if (!candidates.length) return reply(422, 'No pieces found.');
+      matchDescription(candidates, names);
       await request(drafts, 'POST', 'on_conflict=account_id,id&select=id', {
         id: body.request_id, original, candidates, keep_original: body.keep_original === true
       }, 'resolution=ignore-duplicates,return=representation');

@@ -1,4 +1,4 @@
-'use strict';
+import { listPieces } from './description.mjs';
 
 const photoForm = document.querySelector('#photo-import');
 if (photoForm) setupImport(photoForm);
@@ -54,6 +54,30 @@ function setupImport(form) {
   const railCount = document.querySelector('#rail-count');
   const inputs = [...document.querySelectorAll('.photo-options input')];
   const sampleButton = document.querySelector('#use-sample');
+  const description = document.querySelector('#piece-description');
+  const previewList = document.querySelector('#description-preview');
+  function updateList() {
+    previewList.replaceChildren();
+    try {
+      const names = listPieces(description.value);
+      for (const name of names) {
+        const li = document.createElement('li');
+        li.textContent = name;
+        previewList.append(li);
+      }
+      description.setCustomValidity('');
+      return names;
+    } catch (error) {
+      description.setCustomValidity(error.message);
+      return null;
+    } finally {
+      previewList.hidden = !previewList.childElementCount;
+    }
+  }
+  description.addEventListener('input', () => {
+    updateList();
+    form.elements.request_id.value = crypto.randomUUID();
+  });
   let source = null;
   let revision = 0;
 
@@ -113,11 +137,15 @@ function setupImport(form) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!consent.checked || button.disabled) return;
+    const names = updateList();
+    if (!names) return description.reportValidity();
     button.disabled = true;
     if (sampleButton) sampleButton.disabled = true;
     inputs.forEach(input => { input.disabled = true; });
     const csrf = form.elements.csrf.value;
     const body = { csrf, request_id: form.elements.request_id.value, consent: true };
+    if (names.length) body.names = names;
+    description.disabled = true;
     notify('Identifying pieces…');
     try {
       if (source) {
@@ -136,6 +164,7 @@ function setupImport(form) {
       notify(error.message || 'Your photo could not be processed. Try again.');
       button.disabled = false;
       if (sampleButton) sampleButton.disabled = false;
+      description.disabled = false;
       inputs.forEach(input => { input.disabled = false; });
     }
   });
