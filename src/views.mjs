@@ -25,6 +25,6 @@ export function profile(s,row,message='',error=false,cityError=false){
  </select></label>
  <label class="city">City or area<input name="location" ${cityError?'autofocus aria-invalid="true" aria-describedby="city-error"':''} maxlength="120" value="${esc(d.location)}" placeholder="e.g. Chicago, IL"></label>
  ${cityError?'<p id="city-error" role="alert">Enter a city or area, or choose Leave unset.</p>':''}
- <p class="device-hint">When weather is available, Fits will ask for browser permission during a weather check.</p></details>
+ <p class="device-hint">For this pilot, choose a city when checking an outfit. Your device location stays private.</p></details>
  <button class="primary">Save profile</button>${message?`<p role="${error?'alert':'status'}">${esc(message)}</p>`:''}</form><footer><form method="post" action="/logout">${hidden}<button class="link">Sign out</button></form></footer>`,s.name);
 }

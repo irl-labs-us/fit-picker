@@ -36,7 +36,7 @@ function outfitCard(look, index, inventory) {
 }
 
 let currentRequest;
-export async function renderLooks(plan) {
+export async function renderLooks(plan, weatherAdvice) {
   currentRequest?.abort();
   const controller = new AbortController();
   currentRequest = controller;
@@ -56,7 +56,7 @@ export async function renderLooks(plan) {
     if (!response.ok) throw new Error('Closet unavailable');
     const items = await response.json();
     if (controller.signal.aborted) return;
-    const { looks, shortage } = selectLooks(items, plan);
+    const { looks, shortage } = selectLooks(items, plan, weatherAdvice);
     host.replaceChildren();
     looks.forEach((look, index) => {
       if (index === 0) host.append(element('h2', 'Your primary fit'));
@@ -68,7 +68,7 @@ export async function renderLooks(plan) {
     if (controller.signal.aborted) return;
     const retry = element('button', 'Try again', 'link');
     retry.type = 'button';
-    retry.onclick = () => renderLooks(plan);
+    retry.onclick = () => renderLooks(plan, weatherAdvice);
     host.replaceChildren(element('p', 'Your closet couldn’t be loaded.'), retry);
   }
 }
