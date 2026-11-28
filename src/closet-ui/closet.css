@@ -76,3 +76,6 @@
   .candidate { gap: 12px; grid-template-columns: 80px 1fr; }
   .candidate .crop { height: 100px; }
 }
+
+.type-options { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.type-options .text-button { min-height: 40px; }

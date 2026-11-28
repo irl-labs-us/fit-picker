@@ -9,6 +9,15 @@ function setupReview(form) {
   const status = document.getElementById('selection-status');
   const selected = () => form.querySelectorAll('input[name^="keep_"]:checked:not([name="keep_original"])');
   form.addEventListener('change', () => { status.hidden = true; });
+  form.addEventListener('click', event => {
+    const choice = event.target.closest('[data-name-field]');
+    if (choice) {
+      const input = form.elements.namedItem(choice.dataset.nameField);
+      input.value = choice.textContent;
+      input.setCustomValidity('');
+      input.focus();
+    }
+  });
   form.addEventListener('submit', event => {
     const choices = selected();
     if (!choices.length) {
@@ -41,6 +50,8 @@ function setupImport(form) {
   const sampleUrl = preview.src;
   const sampleDescription = preview.alt;
   const samplePurpose = purpose.textContent;
+  const railSettings = document.querySelector('#rail-settings');
+  const railCount = document.querySelector('#rail-count');
   const inputs = [...document.querySelectorAll('.photo-options input')];
   const sampleButton = document.querySelector('#use-sample');
   let source = null;
@@ -54,6 +65,9 @@ function setupImport(form) {
   function resetSample() {
     revision++;
     source = null;
+    railSettings.hidden = true;
+    railSettings.open = false;
+    railCount.value = '';
     form.elements.request_id.value = crypto.randomUUID();
     preview.src = sampleUrl;
     preview.alt = sampleDescription;
@@ -79,6 +93,7 @@ function setupImport(form) {
       const canvas = await resizePhoto(file);
       if (active !== revision) return;
       source = canvas;
+      railSettings.hidden = false;
       preview.src = canvas.toDataURL('image/jpeg', 0.8);
       preview.alt = 'Preview of your selected photo';
       caption.textContent = 'Your selected photo';
@@ -106,6 +121,7 @@ function setupImport(form) {
     notify('Identifying pieces…');
     try {
       if (source) {
+        if (railCount.value) body.railCount = Number(railCount.value);
         body.width = source.width;
         body.height = source.height;
         body.rgb = encodePixels(source);
@@ -116,6 +132,7 @@ function setupImport(form) {
       if (typeof result.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(result.id)) throw new Error('Reopen My closet to find your draft.');
       window.location.assign('/closet/review/' + result.id);
     } catch (error) {
+      if (error.status === 422 && source) railSettings.open = true;
       notify(error.message || 'Your photo could not be processed. Try again.');
       button.disabled = false;
       if (sampleButton) sampleButton.disabled = false;
@@ -133,7 +150,7 @@ async function post(path, payload) {
   if (response.status === 401 || (response.redirected && new URL(response.url).pathname === '/login')) {
     throw new Error('Your session ended. Sign in again to continue.');
   }
-  if (response.status === 422) throw new Error('No pieces found. Try a clearer photo or add a piece by name.');
+  if (response.status === 422) throw Object.assign(new Error('For clothes on a rail, choose roughly how many pieces you see and tap Identify clothes again.'), {status:422});
   if (!response.ok) throw new Error('Fits could not save this draft. Try again or add a piece by name.');
   return response.json();
 }

@@ -26,6 +26,7 @@ function photoPicker(csrf, personalPhotos) {
     <figure><img id="source-preview" src="${assets}sample.jpg" alt="Sample flat lay with a striped shirt, folded jeans, and a rust-colored dress" width="960" height="640"><figcaption id="source-caption">Sample photo</figcaption></figure>
     <div>${options}
     <form id="photo-import">${hidden('csrf', csrf)}${hidden('request_id', randomUUID())}
+      <details id="rail-settings" hidden><summary>Clothes lined up on a rail?</summary><label>Approximate number of pieces<select id="rail-count"><option value="">Estimate automatically</option>${Array.from({length:11},(_,i)=>`<option>${i+2}</option>`).join('')}</select></label></details>
       <p id="photo-purpose">Fits on Railway will identify pieces in the sample photo. Your review is saved privately in Supabase.</p>
       <label class="check consent"><input type="checkbox" id="photo-consent" required>Allow this photo to be processed</label>
       <button class="primary" id="identify" disabled type="submit">Identify clothes</button>
@@ -86,7 +87,8 @@ export function reviewPage({ draft, candidates = [], csrf, message = '' }) {
     <div class="candidate-list">${candidates.map(candidate=>`<article id="piece-${candidate.index}" class="candidate">
     <img class="crop" src="/closet/image/candidate/${id}/${candidate.index}" alt="Crop of piece ${candidate.index+1}">
     <div><label class="check select-piece"><input name="keep_${candidate.index}" type="checkbox" value="1">Save piece ${candidate.index+1}</label>
-    <label class="name-label">Piece name<input name="name_${candidate.index}" maxlength="100" value="${esc(candidate.name)}"></label></div></article>`).join('')}</div>
+    ${candidate.uncertain ? '<small>Suggested from a partial view</small>' : ''}
+    <label class="name-label">Piece name<input name="name_${candidate.index}" maxlength="100" value="${esc(candidate.name)}"></label>${candidate.alternatives?.length ? `<div class="type-options">${candidate.alternatives.map(name=>`<button type="button" class="text-button" data-name-field="name_${candidate.index}">${esc(name)}</button>`).join('')}</div>` : ''}</div></article>`).join('')}</div>
     <div class="finalize"><label class="check"><input type="checkbox" name="keep_original" value="1" ${draft.keep_original?'checked':''}>Keep original photo</label>
     <p>Once your pieces are saved, Fits deletes the original unless you keep it. Each saved piece keeps its own crop.</p>
     <button class="primary" type="submit">Save selected pieces</button><p role="status" id="selection-status" hidden></p></div></form>` : '<p>No pieces were identified. You can add any missed pieces by name in My closet.</p>'}

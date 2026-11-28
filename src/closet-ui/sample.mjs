@@ -24,8 +24,8 @@ function crop({ width, height, data }, region, maxSide = 420) {
   return jpegUrl(jpeg.encode({ width: outW, height: outH, data: rgba }, 80).data);
 }
 
-export async function identifyPhoto(photo, original) {
-  const pieces = await detectPixels(photo.width, photo.height, photo.data);
+export async function identifyPhoto(photo, original, railCount) {
+  const pieces = await detectPixels(photo.width, photo.height, photo.data, railCount);
   return {
     original: original ?? crop(photo, [0, 0, 1, 1], 960),
     candidates: pieces.map(piece => ({ ...piece, image: crop(photo, piece.region) })),

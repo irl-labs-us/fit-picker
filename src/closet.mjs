@@ -86,9 +86,10 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
     if (!existing) {
       let photo;
       if (personal) {
+        if (body.railCount !== undefined && (!Number.isInteger(body.railCount) || body.railCount < 2 || body.railCount > 12 || body.width < body.railCount)) return invalid('Choose a count from 2 to 12.');
         try { photo = unpackPhoto(body); } catch { return invalid('Unsupported photo. Please choose another image.'); }
       }
-      const { original, candidates } = personal ? await identifyPhoto(photo) : await sampleImport();
+      const { original, candidates } = personal ? await identifyPhoto(photo, undefined, body.railCount) : await sampleImport();
       if (!candidates.length) return reply(422, 'No pieces found.');
       await request(drafts, 'POST', 'on_conflict=account_id,id&select=id', {
         id: body.request_id, original, candidates, keep_original: body.keep_original === true
