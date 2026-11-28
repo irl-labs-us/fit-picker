@@ -4,7 +4,7 @@ import { matchDescription } from './closet-ui/description.mjs';
 import { unpackPhoto } from './closet-ui/detect.mjs';
 import { identifyPhoto, sampleImport } from './closet-ui/sample.mjs';
 
-const assetTypes = { 'description.mjs': 'text/javascript', 'closet.css': 'text/css', 'import.js': 'text/javascript', 'sample.jpg': 'image/jpeg' };
+const assetTypes = { 'microphone.mjs': 'text/javascript', 'description.mjs': 'text/javascript', 'closet.css': 'text/css', 'import.js': 'text/javascript', 'sample.jpg': 'image/jpeg' };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const items = '/rest/v1/fits_closet_items';
 const drafts = '/rest/v1/fits_closet_imports';

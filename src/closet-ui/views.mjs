@@ -23,11 +23,11 @@ function photoPicker(csrf, personalPhotos) {
   return `<section class="import-panel" aria-labelledby="photo-title">
     <h2 id="photo-title">Add from a photo</h2>
     <div class="import-grid">
-    <figure><img id="source-preview" src="${assets}sample.jpg" alt="Sample flat lay with a striped shirt, folded jeans, and a rust-colored dress" width="960" height="640"><figcaption id="source-caption">Sample photo</figcaption></figure>
+    <figure><img id="source-preview" src="${assets}sample.jpg" alt="Sample flat lay with a striped shirt, folded jeans, and a rust-colored dress" width="960" height="640"><figcaption><div class="photo-caption"><span id="source-caption">Sample photo</span><button id="photo-mic" class="secondary" type="button" aria-pressed="false" aria-describedby="voice-help" disabled><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg><span>Describe photo</span></button></div><small id="voice-help">Dictation uses your browser’s speech service.</small><div id="voice-status" role="status" aria-live="polite"></div></figcaption></figure>
     <div>${options}
     <form id="photo-import">${hidden('csrf', csrf)}${hidden('request_id', randomUUID())}
       <label for="piece-description">Describe the pieces (optional)</label>
-      <p id="dictation-help">Tap the field and use your keyboard microphone. List pieces from left to right and say “next” between them.</p>
+      <p id="dictation-help">Speak or type the pieces from left to right and say “next” between them.</p>
       <textarea id="piece-description" rows="2" maxlength="1200" aria-describedby="dictation-help" placeholder="Cream sweater, next blue shirt, next black jeans"></textarea>
       <ol id="description-preview" aria-label="Pieces to match" hidden></ol>
       <details id="rail-settings" hidden><summary>Clothes lined up on a rail?</summary><label>Approximate number of pieces<select id="rail-count"><option value="">Estimate automatically</option>${Array.from({length:11},(_,i)=>`<option>${i+2}</option>`).join('')}</select></label></details>

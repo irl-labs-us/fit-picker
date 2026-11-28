@@ -79,3 +79,8 @@
 
 .type-options { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .type-options .text-button { min-height: 40px; }
+
+.photo-caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#photo-mic { display: inline-flex; align-items: center; gap: 6px; width: auto; margin: 0; }
+#photo-mic[aria-pressed=true] { background: var(--wine); color: white; }
+#voice-status:not(:empty) { margin-block: 5px; }

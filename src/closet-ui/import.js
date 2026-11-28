@@ -1,3 +1,4 @@
+import { setupMicrophone } from './microphone.mjs';
 import { listPieces } from './description.mjs';
 
 const photoForm = document.querySelector('#photo-import');
@@ -78,6 +79,13 @@ function setupImport(form) {
     updateList();
     form.elements.request_id.value = crypto.randomUUID();
   });
+  const mic = document.querySelector('#photo-mic');
+  let decoding = false;
+  let listening = false;
+  const cancelVoice = setupMicrophone({
+    button: mic, status: document.querySelector('#voice-status'), description,
+    onListening(value) { listening = value; button.disabled = value || decoding; }
+  });
   let source = null;
   let revision = 0;
 
@@ -87,6 +95,8 @@ function setupImport(form) {
   }
 
   function resetSample() {
+    cancelVoice();
+    decoding = false;
     revision++;
     source = null;
     railSettings.hidden = true;
@@ -110,6 +120,7 @@ function setupImport(form) {
     if (!file) return;
     resetSample();
     const active = revision;
+    decoding = true;
     consent.disabled = true;
     button.disabled = true;
     try {
@@ -127,9 +138,10 @@ function setupImport(form) {
       if (active === revision) notify(error.message || 'Try another photo.');
     } finally {
       if (active === revision) {
+        decoding = false;
         consent.checked = false;
         consent.disabled = false;
-        button.disabled = false;
+        button.disabled = listening;
       }
     }
   });
@@ -145,6 +157,8 @@ function setupImport(form) {
     const csrf = form.elements.csrf.value;
     const body = { csrf, request_id: form.elements.request_id.value, consent: true };
     if (names.length) body.names = names;
+    const micWasDisabled = mic.disabled;
+    mic.disabled = true;
     description.disabled = true;
     notify('Identifying pieces…');
     try {
@@ -164,6 +178,7 @@ function setupImport(form) {
       notify(error.message || 'Your photo could not be processed. Try again.');
       button.disabled = false;
       if (sampleButton) sampleButton.disabled = false;
+      mic.disabled = micWasDisabled;
       description.disabled = false;
       inputs.forEach(input => { input.disabled = false; });
     }
