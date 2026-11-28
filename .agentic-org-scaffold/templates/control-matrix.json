@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "controls": [
+    {
+      "id": "config-validation",
+      "module": "always",
+      "control": "Validated framework configuration",
+      "risk": "Policy drift and inconsistent tool defaults",
+      "owner": "Automation",
+      "evidence": ".agentic-org.json and framework doctor output",
+      "failure": "Commands and doctor fail closed",
+      "status": "checked"
+    },
+    {
+      "id": "repository-readiness",
+      "module": [
+        "single-human",
+        "small-team"
+      ],
+      "control": "Fresh-target ancestry and clean-worktree readiness",
+      "risk": "Publishing stale, divergent, or unrelated work",
+      "owner": "Operator and local automation",
+      "evidence": "check_pr_readiness.py output and required product CI",
+      "failure": "Operator repairs or recreates the branch before merge",
+      "status": "checked locally; merge decision manual"
+    },
+    {
+      "id": "git-governance",
+      "module": [
+        "small-team",
+        "multi-human"
+      ],
+      "control": "Trusted-base Git operations covenant",
+      "risk": "Stale, stacked, reused, or unauthorized integration",
+      "owner": "CI and the merging operator or Merge Steward",
+      "evidence": "Git operations covenant check and final merge decision",
+      "failure": "Protected branch merge is blocked",
+      "status": "enforced when branch protection is configured"
+    },
+    {
+      "id": "authorized-scope",
+      "module": [
+        "small-team",
+        "multi-human"
+      ],
+      "control": "Changed files remain inside approved scope",
+      "risk": "Undeclared scope expansion",
+      "owner": "CI and accountable owner",
+      "evidence": "PR Authorized scope section",
+      "failure": "Governance validation fails with out-of-scope paths",
+      "status": "enforced"
+    },
+    {
+      "id": "candidate-bound-review",
+      "module": [
+        "small-team",
+        "multi-human"
+      ],
+      "control": "Structured review bound to current head",
+      "risk": "Stale or incomplete approval evidence",
+      "owner": "CI and named reviewer",
+      "evidence": "PR Risk and review evidence section",
+      "failure": "Governance validation fails",
+      "status": "record enforced; evidence truth manual"
+    },
+    {
+      "id": "agent-governance",
+      "module": "agent_governance",
+      "control": "Agent Governance Charter and production gates",
+      "risk": "Unowned agent use, monitoring, or incident response",
+      "owner": "Principal and Assurance owner",
+      "evidence": "docs/governance/AGENT_GOVERNANCE.md",
+      "failure": "Production use remains blocked by policy",
+      "status": "manual"
+    },
+    {
+      "id": "runtime-boundaries",
+      "module": "agent_governance",
+      "control": "Runtime tool, credential, and untrusted-data boundaries",
+      "risk": "Unauthorized tool access, secret leakage, and content-driven privilege changes",
+      "owner": "Runtime owner and independent Assurance",
+      "evidence": "Governance runtime contract; executor configuration and deployment boundary tests",
+      "failure": "Deny out-of-scope actions; block consequential or production use without boundary evidence",
+      "status": "policy documented; product adapter tests and deployment enforcement unverified"
+    },
+    {
+      "id": "runtime-continuity",
+      "module": "agent_governance",
+      "control": "Context continuity, action approvals, recovery, and execution visibility",
+      "risk": "Lost limits, stale authority, duplicated effects, and untraceable execution",
+      "owner": "Runtime owner and accountable human",
+      "evidence": "Governance runtime contract; compaction, approval, cancellation, replay, and redacted-trace tests",
+      "failure": "Stop on invalid authority or uncertain consequential effects; reconcile before resume",
+      "status": "policy documented; product adapter tests and deployment enforcement unverified"
+    },
+    {
+      "id": "runtime-conformance",
+      "module": "agent_governance",
+      "control": "Bounded runtime state-transition conformance",
+      "risk": "Budget, retry, approval, restart, and ancestor-authority violations",
+      "owner": "Adapter owner and independent Assurance",
+      "evidence": "scripts/conformance results for the versioned product adapter; separate deployment evidence",
+      "failure": "Fail adapter acceptance for a covered transition; require separate evidence for other runtime boundaries",
+      "status": "reference adapter tested by template CI; product adapter and deployment enforcement unverified"
+    },
+    {
+      "id": "lease-ledger",
+      "module": "multi-human",
+      "control": "Live Git-work lease ledger",
+      "risk": "Concurrent writers and ambiguous merge authority",
+      "owner": "Merge Steward",
+      "evidence": "Configured ledger issue and PR lease section",
+      "failure": "Governance validation fails",
+      "status": "record enforced; live match manual"
+    },
+    {
+      "id": "operator-roster",
+      "module": "small-team",
+      "control": "Named operator roster with an approver for changes",
+      "risk": "Unclear who may merge once several people direct agents",
+      "owner": "Operators approver",
+      "evidence": ".agentic-org.json git_governance.operators and the generated covenant",
+      "failure": "Configuration fails closed with fewer than two operators or no approver",
+      "status": "checked; roster changes approved manually"
+    },
+    {
+      "id": "claim-and-draft",
+      "module": "small-team",
+      "control": "Assigned ticket plus draft PR at the first commit",
+      "risk": "Two operators or sessions building the same scope unseen",
+      "owner": "Operator directing the work",
+      "evidence": "Assigned tracking issue and draft pull request",
+      "failure": "Overlapping work is reordered before it continues",
+      "status": "manual; draft governance deferred by CI"
+    },
+    {
+      "id": "self-merge-review",
+      "module": "small-team",
+      "control": "Independent review before a high-risk self-merge",
+      "risk": "An operator merging their own high-risk change unreviewed",
+      "owner": "Merging operator",
+      "evidence": "Risk and review evidence naming a fresh agent session or another operator",
+      "failure": "Governance validation fails without an independent high-risk record",
+      "status": "record enforced; review quality manual"
+    },
+    {
+      "id": "parallel-sessions",
+      "module": "parallel-sessions",
+      "control": "One isolated worktree and single-use branch per agent session",
+      "risk": "Concurrent sessions overwriting or absorbing each other's changes",
+      "owner": "Operator directing the sessions",
+      "evidence": "Worktree list, open draft PRs, and the readiness check's clean-worktree result",
+      "failure": "Readiness fails on a dirty or shared worktree; overlap is reordered",
+      "status": "checked locally; overlap decision manual"
+    },
+    {
+      "id": "manifest-sync",
+      "module": "manifest_sync",
+      "control": "Deterministic PR manifest synchronization",
+      "risk": "Stale PR metadata after a push",
+      "owner": "GitHub Actions",
+      "evidence": "Sync workflow and exact-head governance run",
+      "failure": "Sync aborts or reports validation pending",
+      "status": "enforced when workflow is installed"
+    },
+    {
+      "id": "customer-feedback",
+      "module": "customer_feedback",
+      "control": "Strict normalized feedback and as-of review",
+      "risk": "Privacy leaks, malformed intake, and misleading reports",
+      "owner": "Automation and feedback owner",
+      "evidence": "Feedback harness output and weekly review",
+      "failure": "Malformed records are isolated and release blockers surface",
+      "status": "checked; disposition manual"
+    },
+    {
+      "id": "ai-output-discipline",
+      "module": "ai_output_discipline",
+      "control": "Critic, subtraction, and human edit pass",
+      "risk": "Low-quality or generic customer-facing output",
+      "owner": "Creative owner",
+      "evidence": "Mission evidence and AI output checklist",
+      "failure": "Acceptance owner blocks delivery",
+      "status": "manual"
+    },
+    {
+      "id": "operational-evidence",
+      "module": "always",
+      "control": "Strategy, mission and evaluation evidence",
+      "risk": "Unsupported or stale readiness claims",
+      "owner": "Mission owner and reviewer",
+      "evidence": "Operational records and evaluation results",
+      "failure": "Configured recorded-evidence gates fail; owner resolves findings",
+      "status": "record checked; authentication and deployment enforcement external"
+    },
+    {
+      "id": "scheduled-review",
+      "module": "always",
+      "control": "Configurable recurring review",
+      "risk": "Expired decisions and missing evidence unnoticed",
+      "owner": "Configured review owner",
+      "evidence": "Review state, local outbox and scheduler run history",
+      "failure": "Surface changed findings and failed execution; no automatic remediation",
+      "status": "disabled until configured; scheduler activation verified separately"
+    }
+  ]
+}

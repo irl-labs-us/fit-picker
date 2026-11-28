@@ -1,8 +1,14 @@
-# Agent instructions for this repo
+# Agent instructions
 
-If the user asks to set up, adopt, or configure the Agentic Organization Framework for their project — or opens this repo after using it as a GitHub template — read `SETUP.md` and follow it exactly: interview the user one section at a time, don't skip ahead, and write the resulting files to the paths it specifies.
+Before substantive work, read:
 
-For everything else (questions about the framework itself, editing `FRAMEWORK.md`, reviewing the governance scripts), `README.md` is the map of what's in this repo.
+- `.agentic-org.json`
+- `docs/CONTROL_MATRIX.md`
+- `docs/coordination/AGENT_STARTUP.md`
+
+Use `docs/coordination/LIGHTWEIGHT_MISSION_TEMPLATE.md` for assignments. Follow the configured Git governance checks
+for repository work. Treat human approval and evidence quality as human
+decisions even when a record is mechanically validated.
 
 ## Design decisions during the prototype
 
