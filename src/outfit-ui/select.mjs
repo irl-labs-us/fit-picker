@@ -127,8 +127,8 @@ export function selectLooks(items, plan, weatherAdvice, history = [], today = ne
   const occasion = occasions.find(option => !option.activity || option.activity.test(context));
   const wantsUnripped = /\b(?:clean|unripped|non[- ]distressed)(?:,?\s+(?:clean|unripped|non[- ]distressed))*\s+(?:jeans|denim)\b/i.test(activity)
     || /\b(?:no|avoid|without)\s+(?:ripped|distressed|torn)\b/i.test(activity);
-  const wantsJeans = /\b(?:wear|only|want|require|requires|need|prefer|in)\s+(?:clean |unripped |dark |blue )*(?:jeans|denim)\b/i.test(activity)
-    || /\b(?:unripped|clean|non[- ]distressed)\s+(?:denim|jeans)\b/i.test(activity);
+  const wantsJeans = /\b(?:wear|only|want|require|requires|need|prefer|in)\s+(?:clean |unripped |dark |blue )*(?:jeans|denim(?!\s+(?:jacket|coat|shirt|dress|skirt|vest|layer)\b))\b/i.test(activity)
+    || /\b(?:unripped|clean|non[- ]distressed)\s+(?:jeans|denim(?!\s+(?:jacket|coat|shirt|dress|skirt|vest|layer)\b))\b/i.test(activity);
   const wantsPants = wantsJeans || /\b(?:prefer|want|wear|only)\s+(?:pants|trousers)\b/i.test(activity);
   const avoidDress = wantsPants || /\b(?:no|without|avoid)\s+(?:a\s+)?dress(?:es)?\b/i.test(activity);
   const avoidSkirt = wantsPants || /\b(?:no|without|avoid)\s+(?:a\s+)?skirts?\b/i.test(activity);

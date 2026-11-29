@@ -86,3 +86,9 @@ test('an equally suitable bottom prevents yesterday’s jeans returning as a rou
   assert.equal(looks[0].pieces[1],items[3]);
   assert.match(shortage,/one combination/);
 });
+
+test('requesting a denim jacket keeps non-jean bottoms available', () => {
+  const items = closet('Blue shirt','Navy trousers','Denim jacket');
+  const look = pick(items,[], 'Cold outside, wear denim jacket');
+  assert.deepEqual(look.pieces,items);
+});
