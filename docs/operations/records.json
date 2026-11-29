@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "current_mission": "local-profile",
+  "versions": {
+    "strategy": "v1.26"
+  },
+  "records": [
+    {
+      "id": "fits-strategy",
+      "type": "strategy",
+      "version": 1,
+      "owner": "Angela Orthmeyer",
+      "status": "approved",
+      "created_at": "2026-11-28T17:38:45.915279+00:00",
+      "updated_at": "2026-11-28T17:38:45.915279+00:00",
+      "source": {
+        "ref": "docs/strategy/STRATEGY.md",
+        "version": "v1.26"
+      },
+      "links": [],
+      "dependencies": {
+        "strategy": "v1.26"
+      },
+      "data": {
+        "problem": "Repeated garment and preference corrections",
+        "policy": "Use durable account-scoped records"
+      }
+    },
+    {
+      "id": "fits-memory",
+      "type": "objective",
+      "version": 1,
+      "owner": "Angela Orthmeyer",
+      "status": "approved",
+      "created_at": "2026-11-28T17:38:45.915279+00:00",
+      "updated_at": "2026-11-28T17:38:45.915279+00:00",
+      "source": {
+        "ref": "docs/strategy/STRATEGY.md",
+        "version": "v1.26"
+      },
+      "links": [],
+      "dependencies": {
+        "strategy": "v1.26"
+      },
+      "data": {
+        "strategy": "fits-strategy",
+        "success_criteria": "A correction survives the next sign-in"
+      }
+    },
+    {
+      "id": "profile-checks",
+      "type": "evidence",
+      "version": 2,
+      "owner": "Angela Orthmeyer",
+      "status": "proposed",
+      "created_at": "2026-11-28T17:38:45.915279+00:00",
+      "updated_at": "2026-11-28T12:50:27-05:00",
+      "source": {
+        "ref": "docs/coordination/MILESTONE_1.md",
+        "version": "1"
+      },
+      "links": [],
+      "dependencies": {
+        "strategy": "v1.26"
+      },
+      "data": {
+        "kind": "observation",
+        "summary": "All three fictional-account checks passed on local candidate 0.1.0 / f14863497f897cbb. Mobile Chrome walkthrough passed after same-origin sign-in fix.",
+        "access_owner": "Angela Orthmeyer",
+        "retention": "Keep check summaries without personal details"
+      }
+    },
+    {
+      "id": "local-profile",
+      "type": "mission",
+      "version": 1,
+      "owner": "Angela Orthmeyer",
+      "status": "approved",
+      "created_at": "2026-11-28T17:38:45.915279+00:00",
+      "updated_at": "2026-11-28T17:38:45.915279+00:00",
+      "source": {
+        "ref": "docs/coordination/MILESTONE_1.md",
+        "version": "1"
+      },
+      "links": [],
+      "dependencies": {
+        "strategy": "v1.26"
+      },
+      "data": {
+        "objective": "fits-memory",
+        "scope": "Local fictional accounts and editable profiles",
+        "allocation": {
+          "hours": 2,
+          "cost": 0
+        },
+        "attempts": {
+          "used": 0,
+          "maximum": 2
+        },
+        "checkpoint": "implementation",
+        "problem": "Corrections forgotten across sessions",
+        "mechanism": "Authenticated private profile persistence",
+        "alternatives": [
+          "Manual recap",
+          "Persistent saved profile"
+        ],
+        "assumption": "A saved correction is available next session",
+        "baseline": "Founder reports repeated corrections",
+        "success_criteria": "All three fictional-account checks pass",
+        "stop_criteria": "Approved allocation or two failed attempts on one blocker",
+        "evidence_plan": [
+          "profile-checks"
+        ]
+      }
+    },
+    {
+      "id": "profile-acceptance",
+      "type": "decision",
+      "version": 2,
+      "owner": "Angela Orthmeyer",
+      "status": "approved",
+      "created_at": "2026-11-28T17:38:45.915279+00:00",
+      "updated_at": "2026-11-28T19:03:12.532624+00:00",
+      "source": {
+        "ref": "docs/coordination/MILESTONE_1.md",
+        "version": "1"
+      },
+      "links": [],
+      "dependencies": {
+        "strategy": "v1.26"
+      },
+      "data": {
+        "question": "Accept local milestone 1?",
+        "evidence": [
+          "profile-checks"
+        ],
+        "rationale": "Angela Orthmeyer explicitly accepted the local milestone after reviewing the three passing checks on candidate 0.1.0 / 57fdc50a2464a6b8 and requested a hosted pilot."
+      }
+    }
+  ]
+}

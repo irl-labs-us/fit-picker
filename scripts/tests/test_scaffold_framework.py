@@ -20,7 +20,10 @@ from scaffold_framework import (  # noqa: E402
 )
 
 
-SOURCE = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[2]
+# Match the installer: adopted projects keep the original template in the bundle.
+BUNDLE = REPO / ".agentic-org-scaffold"
+SOURCE = BUNDLE if BUNDLE.is_dir() else REPO
 
 
 def write_config(
@@ -31,7 +34,7 @@ def write_config(
     manifest_sync: bool = False,
     agent_sessions: str = "parallel",
 ) -> None:
-    raw = json.loads((SOURCE / ".agentic-org.example.json").read_text())
+    raw = json.loads((REPO / ".agentic-org.example.json").read_text())
     raw["profile"] = profile
     raw["repository"] = {
         "slug": "acme/widget",
