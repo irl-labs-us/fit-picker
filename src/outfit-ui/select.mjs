@@ -150,18 +150,22 @@ export function selectLooks(items, plan, weatherAdvice, history = [], today = ne
   const { lastWorn, yesterdayIds } = indexWear(history, items, today);
   const isYesterdayJeans = item => yesterdayIds.has(item.id) && jeans.test(item.name);
   const yesterday = groups.bottom.find(isYesterdayJeans);
-  const alternative = groups.bottom.find(item => !isYesterdayJeans(item));
-  if (alternative) {
-    // The primary consuming a good alternative does not make yesterday's jeans
-    // a better choice for the other cards in the same set.
-    groups.bottom = groups.bottom.filter(item => !isYesterdayJeans(item) || score(item) > score(alternative));
-  }
+  // Keep the best non-repeat outfit as the benchmark even after its pieces
+  // have been assigned to an earlier card.
+  const freshBottoms = groups.bottom.filter(item => !isYesterdayJeans(item));
+  const freshGroups = { ...groups, bottom: freshBottoms };
+  const freshBenchmark = yesterday ? bestFit(freshGroups, score, lastWorn, yesterdayIds)?.fit : undefined;
   const used = new Set();
   const looks = [];
   const needsLayer = (weatherAdvice?.need ?? outdoors) || /\b(chilly|cold|cool|rain|breezy)\b/i.test(activity);
   while (looks.length < 3) {
     const available = Object.fromEntries(Object.entries(groups).map(([type, group]) =>
       [type, group.filter(item => !used.has(item.id))]));
+    if (freshBenchmark !== undefined && available.top.length) {
+      const topScore = score(available.top[0]);
+      available.bottom = available.bottom.filter(item =>
+        !isYesterdayJeans(item) || (topScore + score(item)) / 2 > freshBenchmark);
+    }
     const best = bestFit(available, score, lastWorn, yesterdayIds);
     if (!best) break;
     const { base, shoe, date } = best;

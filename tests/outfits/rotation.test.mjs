@@ -92,3 +92,15 @@ test('requesting a denim jacket keeps non-jean bottoms available', () => {
   const look = pick(items,[], 'Cold outside, wear denim jacket');
   assert.deepEqual(look.pieces,items);
 });
+
+test('a better or equally suitable one-piece also keeps yesterday’s jeans off alternate cards', () => {
+  for (const outfit of ['Silk dress', 'Satin jumpsuit']) {
+    const items = closet(outfit, 'Silk blouse', 'Indigo jeans', 'Heels', 'Flats');
+    const history = [row('2026-03-08', items[1], items[2])];
+    for (const activity of ['Wedding', 'Gym']) {
+      const { looks } = selectLooks(items, [{ activity, setting:'Indoors' }], null, history, today);
+      assert.equal(looks[0].pieces[0], items[0]);
+      assert.ok(looks.every(look => !look.pieces.includes(items[2])));
+    }
+  }
+});
