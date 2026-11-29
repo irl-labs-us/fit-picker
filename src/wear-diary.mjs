@@ -19,11 +19,22 @@ export async function wearDiaryRoute({ req, path, user, origin, api, formFields,
     if (!response.ok) throw new Error('Diary read failed');
     return response.json();
   }
+  const recent = path === '/closet/diary/recent';
+  if (recent && req.method !== 'GET') return reply(405, 'Method unavailable.');
   const remove = path === '/closet/diary/delete';
   if (req.method === 'GET' && !remove) {
+    let range = '';
+    if (recent) {
+      const today = new URL(req.url, origin).searchParams.get('today');
+      const end = Date.parse(today + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || !Number.isFinite(end) ||
+          new Date(end).toISOString().slice(0, 10) !== today) return reply(400, 'Invalid local date.');
+      const firstDate = new Date(end - 13 * 86400000).toISOString().slice(0, 10);
+      range = 'worn_on=gte.' + firstDate + '&worn_on=lte.' + today + '&';
+    }
     const rows = [];
     for (let offset = 0; ; offset += 250) {
-      const page = await read('order=worn_on.desc,created_at.desc,id&limit=250&offset=' + offset);
+      const page = await read(range + 'order=worn_on.desc,created_at.desc,id&limit=250&offset=' + offset);
       rows.push(...page);
       if (page.length < 250) return json(rows);
     }

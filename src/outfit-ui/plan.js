@@ -1,3 +1,4 @@
+import { resetOutfitChoice } from './looks.mjs';
 import { weatherForPlan, resetWeather } from './weather-ui.mjs';
 const el = id => document.getElementById(id);
 const periods = ['Morning','Afternoon','Evening'];
@@ -68,7 +69,7 @@ function edit(){
 el('change').onclick=()=>{draft=structuredCopy(saved);origin=savedOrigin;description=savedDescription;edit()};
 function structuredCopy(data){return data.map(x=>({...x}))}
 el('cancel').onclick=()=>show(saved?'review':'chat');
-el('restart').onclick=()=>{resetWeather();saved=null;el('answer').value='';show('chat')};
+el('restart').onclick=()=>{resetOutfitChoice();resetWeather();saved=null;el('answer').value='';show('chat')};
 el('editor').onsubmit=e=>{
   e.preventDefault();
   if(!draft.some(p=>p.activity.trim())){

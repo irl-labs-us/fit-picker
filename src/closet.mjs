@@ -17,7 +17,7 @@ export async function closetRoute({ req, path, user, origin, api, formFields, re
   if (path.startsWith('/closet/weather/')) {
     return weatherRoute({req,path,user,origin,api,formFields,reply});
   }
-  if (path === '/closet/diary' || path === '/closet/diary/delete') {
+  if (path === '/closet/diary' || path === '/closet/diary/delete' || path === '/closet/diary/recent') {
     return wearDiaryRoute({ req, path, user, origin, api, formFields, reply });
   }
   if (!user && path === '/closet/outfits/items') return reply(401, 'Sign in again.');
