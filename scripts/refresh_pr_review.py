@@ -44,9 +44,16 @@ def covenant_runs(snapshot, repo):
             continue
         path = urlsplit(check["detailsUrl"]).path
         match = re.fullmatch(r"/" + re.escape(repo) + r"/actions/runs/(\d+)/job/(\d+)/?", path, re.I)
-        if not match:
-            raise ValueError("Unrecognized covenant check URL: " + check["detailsUrl"])
-        run_id, job_id = map(int, match.groups())
+        if match:
+            run_id, job_id = map(int, match.groups())
+        else:
+            # GitHub sometimes links a new check run as /<repo>/runs/<job id>
+            # before the Actions job URL is available. Resolve its run id.
+            short = re.fullmatch(r"/" + re.escape(repo) + r"/runs/(\d+)/?", path, re.I)
+            if not short:
+                raise ValueError("Unrecognized covenant check URL: " + check["detailsUrl"])
+            job_id = int(short.group(1))
+            run_id = int(json.loads(run("gh", "api", f"repos/{repo}/actions/jobs/{job_id}"))["run_id"])
         # GitHub may briefly return jobs from two attempts of the same run.
         if run_id not in runs or runs[run_id][0] < job_id:
             runs[run_id] = (job_id, check["conclusion"] if check["status"] == "COMPLETED" else "PENDING")
@@ -121,6 +128,15 @@ def settle_governance(repo, approved, live, before_edit, *, timeout=600, pause=t
         if unexpected:
             raise ValueError(f"Governance needs investigation: {unexpected}")
         failures = sorted(rid for rid, (_, result) in runs.items() if result == "FAILURE")
+        # A covenant run also passes while review is pending; the separate
+        # "Independent review" status says whether this head is approved.
+        review = [check.get("state") for check in snapshot["statusCheckRollup"]
+                  if check.get("context") == "Independent review"]
+        if not failures and (not review or review[-1] != "SUCCESS"):
+            if review and review[-1] in {"FAILURE", "ERROR"}:
+                raise ValueError(f"Independent review status is {review[-1]}; inspect the covenant run")
+            pause(4)
+            continue
         if not failures:
             print(f"Governance passed for {approved['headRefOid']}; verified {len(runs)} run(s).")
             return
