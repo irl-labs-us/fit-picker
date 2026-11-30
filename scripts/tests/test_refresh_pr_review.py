@@ -1,0 +1,108 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from refresh_pr_review import replace_section
+
+
+def test_manifest_refresh_preserves_scope_and_decision():
+    source = "## Outcome\n\nReview the map.\n\n## Changed-file manifest\n\nold\n\n## Authorized scope\n\noriginal\n\n## Risk and review evidence\n\nblocked"
+    result = replace_section(source, "Changed-file manifest", "- `map.js`")
+    assert result == source.replace("old", "- `map.js`")
+    assert replace_section(result, "Changed-file manifest", "- `map.js`") == result
+
+
+def test_missing_section_and_duplicate_section():
+    result = replace_section("Original description", "Changed-file manifest", "- `map.js`")
+    assert result.startswith("Original description\n\n## Changed-file manifest")
+    with pytest.raises(ValueError, match="duplicate"):
+        replace_section(result + "\n## Changed-file manifest\n", "Changed-file manifest", "")
+
+
+def test_unicode_name_matches_covenant_display(tmp_path, monkeypatch):
+    import subprocess
+    from refresh_pr_review import file_manifest
+
+    monkeypatch.chdir(tmp_path)
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    git("init", "-q")
+    git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "--allow-empty", "-qm", "base")
+    Path("café.md").write_text("value")
+    git("add", ".")
+    git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "head")
+    display = git("diff", "--name-only", "HEAD^", "HEAD")
+    assert file_manifest("HEAD^", "HEAD") == (f"- `{display}`", 1)
+
+
+def test_approved_governance_retries_sequentially(monkeypatch):
+    import refresh_pr_review as mod
+    import json
+
+    base, head = "b" * 40, "a" * 40
+    approved = dict(number=9, state="OPEN", body="approved", baseRefOid=base, headRefOid=head)
+    jobs = {1: [101, "FAILURE"], 2: [102, "FAILURE"], 3: [103, "SUCCESS"], 4: [104, "SUCCESS"]}
+    calls = []
+
+    def live():
+        checks = [dict(workflowName="Git governance", name="Git operations covenant",
+                       status="COMPLETED", conclusion=result,
+                       detailsUrl=f"https://github.com/org/app/actions/runs/{rid}/job/{job}")
+                  for rid, (job, result) in jobs.items()]
+        # The covenant passes while review is pending; approval is the status.
+        checks.append(dict(context="Independent review", state="SUCCESS"))
+        return dict(approved, statusCheckRollup=checks)
+
+    def fake(*args):
+        if args[1] == "api":
+            return json.dumps(dict(head_sha=head, event="pull_request_target",
+                                   path=".github/workflows/git-governance.yml",
+                                   status="completed", conclusion="failure"))
+        if args[2] == "view":
+            return ("Git operations covenant\tPrepare trusted policy and candidate history\ttime   BASE_SHA: " + base +
+                    "\nGit operations covenant\tCollect live pull-request metadata and branch history\ttime   PR_NUMBER: " + ("10" if args[3] == "4" else "9") + "\n")
+        assert args[2] == "rerun" and args[-1] == "--failed"
+        rid = int(args[3])
+        calls.append(rid)
+        jobs[rid] = [jobs[rid][0] + 100, "SUCCESS"]
+        return ""
+
+    monkeypatch.setattr(mod, "run", fake)
+    mod.settle_governance("org/app", approved, live, {1, 2}, pause=lambda _: None)
+    assert calls == [1, 2]
+    mod.settle_governance("org/app", approved, live, None, pause=lambda _: None)
+    assert calls == [1, 2]
+    jobs[3][1] = "FAILURE"
+    with pytest.raises(ValueError, match="Latest governance run"):
+        mod.settle_governance("org/app", approved, live, None, pause=lambda _: None)
+    with pytest.raises(ValueError, match="PR changed"):
+        mod.settle_governance("org/app", dict(approved, body="stale"), live, None)
+    assert calls == [1, 2]
+
+
+def test_covenant_runs_resolves_short_check_run_url(monkeypatch):
+    import refresh_pr_review as mod
+    import json
+
+    calls = []
+
+    def fake(*args):
+        calls.append(args)
+        assert args[:3] == ("gh", "api", "repos/org/app/actions/jobs/555")
+        return json.dumps(dict(id=555, run_id=77))
+
+    monkeypatch.setattr(mod, "run", fake)
+    snapshot = dict(statusCheckRollup=[
+        dict(workflowName="Git governance", name="Git operations covenant", status="IN_PROGRESS",
+             conclusion="", detailsUrl="https://github.com/org/app/runs/555?check_suite_focus=true"),
+        dict(workflowName="Git governance", name="Git operations covenant", status="COMPLETED",
+             conclusion="FAILURE", detailsUrl="https://github.com/org/app/actions/runs/70/job/500"),
+    ])
+    assert mod.covenant_runs(snapshot, "org/app") == {77: (555, "PENDING"), 70: (500, "FAILURE")}
+    assert len(calls) == 1
+    snapshot["statusCheckRollup"][0]["detailsUrl"] = "https://github.com/other/app/runs/555"
+    with pytest.raises(ValueError, match="Unrecognized covenant check URL"):
+        mod.covenant_runs(snapshot, "org/app")
